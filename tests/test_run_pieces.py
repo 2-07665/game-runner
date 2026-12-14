@@ -271,9 +271,10 @@ class GameStartTests(unittest.TestCase):
     SCREEN = (2560, 1600)
     INSTALL = Path("D:/Games/WW/Wuthering Waves Game")
 
-    def window(self, width, height, exe="Client/Binaries/Win64/Client-Win64-Shipping.exe", install=None, hwnd=7):
+    def window(self, width, height, exe="Client/Binaries/Win64/Client-Win64-Shipping.exe", install=None, hwnd=7,
+               cls="UnrealWindow"):
         from ww_runner.gamewin import Window
-        return Window(hwnd, str((install or self.INSTALL) / exe), "UnrealWindow", "", width, height)
+        return Window(hwnd, str((install or self.INSTALL) / exe), cls, "", width, height)
 
     def box(self, **kwargs):
         return self.window(1125, 532, **kwargs)
@@ -313,6 +314,34 @@ class GameStartTests(unittest.TestCase):
         self.assertEqual([s for s, _ in states], ["waiting"] * 7 + ["ready"])
         self.assertEqual(clicks, [(799, 388)])  # one click, only after the box stayed for 8 s
         self.assertIn("clicked 重试", states[3][1])
+
+    def test_clicks_a_black_screen_that_stays_after_retry(self):
+        from ww_runner.gamewin import StartWatcher
+        black = self.window(2582, 1622, hwnd=7, cls="KuroProtocolBgWin")
+        game = self.window(2560, 1600, hwnd=9)
+        screens = iter([[black], [black], [self.box()], [self.box()], [self.box()]] + [[black]] * 7 + [[game], [game], [game]])
+        clicked = []
+        watcher = StartWatcher(self.INSTALL, list_windows=lambda: (next(screens), self.SCREEN),
+                               click=lambda box, point, attempt: "pressed", wait=8, settle=5, limit=3,
+                               click_black=lambda window, point: clicked.append((window.hwnd, point)), black_wait=20)
+        states = [watcher.poll(t * 4) for t in range(15)]
+        self.assertEqual([s for s, _ in states], ["waiting"] * 14 + ["ready"])
+        # not before 重试 was pressed (a normal start shows the same window), then once after 20 s of black
+        self.assertEqual(clicked, [(7, (1291, 811))])
+        self.assertIn("black screen", states[10][1])
+
+    def test_gives_up_on_a_black_screen_after_three_clicks(self):
+        from ww_runner.gamewin import StartWatcher
+        black = self.window(2582, 1622, hwnd=7, cls="KuroProtocolBgWin")
+        screens = iter([[self.box()]] * 3 + [[black]] * 40)
+        clicked = []
+        watcher = StartWatcher(self.INSTALL, list_windows=lambda: (next(screens), self.SCREEN),
+                               click=lambda box, point, attempt: "pressed", wait=8, settle=5, limit=3,
+                               click_black=lambda window, point: clicked.append(point), black_wait=20)
+        states = [watcher.poll(t * 4) for t in range(30)]
+        self.assertEqual(len(clicked), 3)
+        self.assertEqual(states[-1][0], "failed")
+        self.assertIn("still black", states[-1][1])
 
     def test_gives_up_after_three_clicks(self):
         clicks = []

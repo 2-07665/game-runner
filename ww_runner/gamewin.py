@@ -9,6 +9,11 @@ and 重试 sits at a fixed place inside it.
 The box is a dialog of the game's login SDK and 重试 is a child window of it. A
 click posted to the box itself is ignored (seen 2026-12-09 and 12-10), so each
 try uses a different way to press the button; see ``click_retry``.
+
+After 重试 the game can stay on a black full-screen background window and never
+open its real window (seen 2026-12-13: idle for four minutes). A click on that
+black window makes the game start over, so the watcher clicks it; see
+``find_black_screen``.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ RETRY_AT = (0.71, 0.73)  # 重试, as a fraction of the box's width and height (
 BOX_SHAPE = (1.95, 2.3)  # width / height of the box is about 2.1; a 16:9 game window is 1.78
 BOX_MAX_SCREEN_SHARE = (0.6, 0.5)
 GAME_MIN_SIZE = (800, 450)
+BLACK_MIN_SCREEN_SHARE = 0.9  # the black background window covers the whole screen
 
 
 @dataclass(frozen=True)
@@ -82,6 +88,16 @@ def find_game_window(windows: list[Window], screen: tuple[int, int], install: Pa
     return None
 
 
+def find_black_screen(windows: list[Window], screen: tuple[int, int], install: Path) -> Window | None:
+    """The game's full-screen background window, shown without the real game window."""
+    for window in windows:
+        if (_in_install(window, install) and window.cls != GAME_WINDOW_CLASS
+                and window.width >= screen[0] * BLACK_MIN_SCREEN_SHARE
+                and window.height >= screen[1] * BLACK_MIN_SCREEN_SHARE):
+            return window
+    return None
+
+
 def retry_point(window: Window) -> tuple[int, int]:
     """Where 重试 is, in the box's own coordinates."""
     return round(window.width * RETRY_AT[0]), round(window.height * RETRY_AT[1])
@@ -106,15 +122,19 @@ class StartWatcher:
     """Watches the game start. ``poll`` returns (state, log line or None).
 
     States: "waiting", "ready" (the game window has been there for ``settle`` seconds),
-    "failed" (the box is still there after ``limit`` clicks).
+    "failed" (the box is still there after ``limit`` clicks, or the black screen that
+    can follow 重试 is still there after ``limit`` clicks on it).
     """
 
     def __init__(self, install: Path, list_windows=None, click=None, wait: float = 8, settle: float = 5,
-                 limit: int = 3) -> None:
+                 limit: int = 3, click_black=None, black_wait: float = 20) -> None:
         self.install = install
         self.list_windows = list_windows or visible_windows
         self.click = click or click_retry
-        self.wait, self.settle, self.limit = wait, settle, limit
+        self.click_black = click_black or real_click
+        self.wait, self.settle, self.limit, self.black_wait = wait, settle, limit, black_wait
+        self.black_since: float | None = None
+        self.black_clicks = 0
         self.box_seen: tuple[int, float] | None = None  # (hwnd, since)
         self.game_since: float | None = None
         self.game: Window | None = None
@@ -134,7 +154,8 @@ class StartWatcher:
         box = find_retry_box(windows, screen, self.install)
         if box is None:
             self.box_seen = None
-            return "waiting", None
+            return self._black_screen(windows, screen, now)
+        self.black_since = None
         if self.box_seen is None or self.box_seen[0] != box.hwnd:
             self.box_seen = (box.hwnd, now)
             return "waiting", f"network-error box on screen ({box.describe()})"
@@ -146,6 +167,27 @@ class StartWatcher:
         how = self.click(box, retry_point(box), self.clicks)
         self.box_seen = (box.hwnd, now)  # the same box must stay for another wait before the next click
         return "waiting", f"clicked 重试 in the network-error box ({self.clicks} of {self.limit}): {how}"
+
+    def _black_screen(self, windows: list[Window], screen: tuple[int, int], now: float) -> tuple[str, str | None]:
+        """After 重试: a black screen that stays gets a click, which makes the game start over."""
+        black = find_black_screen(windows, screen, self.install) if self.clicks else None
+        if black is None:
+            self.black_since = None
+            return "waiting", None
+        if self.black_since is None:
+            self.black_since = now
+        if now - self.black_since < self.black_wait:
+            return "waiting", None
+        if self.black_clicks >= self.limit:
+            return "failed", f"网络异常: the screen is still black after {self.limit} clicks on it"
+        self.black_clicks += 1
+        self.black_since = now
+        try:
+            self.click_black(black, (black.width // 2, black.height // 2))
+        except OSError as exc:
+            return "waiting", f"could not click the black screen: {exc}"
+        return "waiting", (f"black screen after 重试 for {self.black_wait:.0f} s; clicked it "
+                           f"({self.black_clicks} of {self.limit}): {black.describe()}")
 
 
 def visible_windows() -> tuple[list[Window], tuple[int, int]]:

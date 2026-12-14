@@ -129,7 +129,7 @@ Look here, in this order:
 Common reasons:
 
 - **Cannot read stamina.** Open the game launcher and log in again.
-- **网络异常 box, or timed out.** ww-runner clicks 重试, then starts the game again up to twice. If that still fails, AUTO-MAS retries by itself.
+- **网络异常 box, or timed out.** ww-runner clicks 重试, clicks the black screen that can follow it, then starts the game again up to twice. If that still fails, AUTO-MAS retries by itself.
 - **Anything else.** Run `python wwrun.py check`, then the same command with `--dry-run`.
 
 需检查 in the Sheet means the task finished but something looked off. AUTO-MAS counts it as a success.

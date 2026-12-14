@@ -64,6 +64,7 @@ The 网络异常 box is recognised by owner (a program in the account's game fol
 Seen on the CN client: a `#32770` dialog, 752x356 on a 2560x1600 screen, 20 to 30 s after launch.
 重试 is at a fixed place in it (`gamewin.RETRY_AT`). If the game changes that box, adjust the numbers in `gamewin.py`.
 The box comes from the game's login SDK and 重试 is a child window of it, so a click posted to the box does nothing.
+After 重试 the game can stay on a black full-screen window (class `KuroProtocolBgWin`) and never open its real window. When that lasts 20 seconds, ww-runner clicks the middle of it with the real mouse, up to 3 times, which makes the game start over; after that it closes the game and starts it again.
 Each try presses the button another way: its "clicked" command to the box, then mouse messages to the button, then the real mouse pointer.
 The log line of each try names the child window and the way used, so the next occurrence shows which way works.
 If the box is still there after three tries, the game is closed and started again, up to three launches in one attempt.
