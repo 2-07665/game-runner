@@ -35,7 +35,7 @@ class Account:
     game_exe: Path | None = None
     quality: str = "hd"
     config_sheet: str = "Config"
-    daily_time: dt.time | None = None  # local time of the daily run
+    daily_time: dt.time | None = None  # time of the daily run: local, or UTC when it has a timezone
     utc_offset: float | None = None  # server timezone override for weekly resets
     waves: WavesCredentials | None = None
 
@@ -109,6 +109,14 @@ def parse(data: dict, path: Path) -> Settings:
     )
 
 
+def parse_daily_time(text: str) -> dt.time:
+    """"16:00" is local time. "21:00Z" is UTC, which is how AUTO-MAS keeps a queue time through daylight saving."""
+    text = text.strip()
+    if text[-1:].upper() == "Z":
+        return dt.datetime.strptime(text[:-1].strip(), "%H:%M").time().replace(tzinfo=dt.timezone.utc)
+    return dt.datetime.strptime(text, "%H:%M").time()
+
+
 def _account(name: str, raw: dict) -> Account:
     where = f"settings.toml [accounts.{name}]"
     server = str(raw.get("server") or "").strip().lower()
@@ -120,9 +128,9 @@ def _account(name: str, raw: dict) -> Account:
     daily_time = None
     if raw.get("daily_time"):
         try:
-            daily_time = dt.datetime.strptime(str(raw["daily_time"]).strip(), "%H:%M").time()
+            daily_time = parse_daily_time(str(raw["daily_time"]))
         except ValueError:
-            raise SettingsError(f"{where}: daily_time must look like \"16:00\"") from None
+            raise SettingsError(f"{where}: daily_time must look like \"16:00\" or \"21:00Z\"") from None
     waves = None
     if raw.get("waves"):
         w = raw["waves"]

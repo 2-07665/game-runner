@@ -13,7 +13,7 @@ region = "China"         # China, America, Europe, Asia ...
 game_exe = "D:\\Games\\Wuthering Waves\\Wuthering Waves Game\\Wuthering Waves.exe"
 quality = "hd"           # sd, hd or uhd
 config_sheet = "Config" # this account's settings tab
-daily_time = "16:00"     # local time of the daily run in AUTO-MAS
+daily_time = "16:00"     # time of the daily run in AUTO-MAS: local, or UTC with a Z ("21:00Z")
 
 # Optional second stamina source for CN accounts (Kuro BBS login).
 # [accounts.cn.waves]

@@ -94,7 +94,9 @@ def round_up(value: int, unit: int) -> int:
 
 
 def minutes_until(time_of_day: dt.time, now: dt.datetime) -> int:
-    """Minutes from ``now`` to the next ``time_of_day`` in the timezone of ``now``."""
+    """Minutes from ``now`` to the next ``time_of_day``, read in its own timezone or else in that of ``now``."""
+    if time_of_day.tzinfo is not None:
+        now = now.astimezone(time_of_day.tzinfo)
     target = now.replace(hour=time_of_day.hour, minute=time_of_day.minute, second=0, microsecond=0)
     if target <= now:
         target += dt.timedelta(days=1)

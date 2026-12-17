@@ -113,6 +113,7 @@ Each run adds one row under it, so the newest run is on top.
 The daily task is skipped when the game's API already shows 100 daily points for today.
 
 The stamina task only runs when stamina would overflow before the next daily run (`daily_time` in `settings.toml`).
+`daily_time` is local time, or UTC with a `Z` at the end (`"21:00Z"`). AUTO-MAS keeps a queue time at the same UTC moment through daylight saving, so the UTC form stays in step with it.
 `--force` runs anyway.
 
 The weekly task runs until it has succeeded once in the game week. After that it ends at once, without a Sheet row. The week turns over on Monday 04:00 server time.

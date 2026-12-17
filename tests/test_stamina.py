@@ -88,6 +88,15 @@ class MinutesUntilTests(unittest.TestCase):
         self.assertEqual(minutes_until(dt.time(14, 0), now), 23 * 60 + 30)
         self.assertEqual(minutes_until(dt.time(14, 30), now), 24 * 60)  # "now" means tomorrow
 
+    def test_utc_time_keeps_its_moment_through_daylight_saving(self):
+        from ww_runner.settings import parse_daily_time
+        daily = parse_daily_time("11:00Z")
+        winter = dt.datetime(2026, 12, 18, 8, 0, tzinfo=dt.timezone(dt.timedelta(hours=-5)))
+        summer = dt.datetime(2027, 6, 18, 9, 0, tzinfo=dt.timezone(dt.timedelta(hours=-4)))
+        self.assertEqual(minutes_until(daily, winter), 22 * 60)
+        self.assertEqual(minutes_until(daily, summer), 22 * 60)
+        self.assertIsNone(parse_daily_time("16:00").tzinfo)
+
 
 if __name__ == "__main__":
     unittest.main()
