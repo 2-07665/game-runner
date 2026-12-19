@@ -159,8 +159,8 @@ The settings tab (`AP_Config`) uses the same label and value pairs:
 
 | Label | Meaning |
 | --- | --- |
-| 日常任务, 额外任务 | Run this task. Empty means yes. |
-| 日常跳过一次, 额外跳过一次 | Skip the next run. Cleared after use. |
+| 日常任务, 锄大地任务 | Run this task (`daily`, `extra`). Empty means yes. |
+| 日常跳过一次, 锄大地跳过一次 | Skip the next run. Cleared after use. |
 | 家园每日, 委托每日, 每日收菜 | Which parts 一键日常 runs |
 | 自动孵蛋, 自动买种子, 自动添加种子, 孵化带特殊标志的蛋 | Options of 家园每日 |
 | 选择委托, 使用游戏内自动战斗 | Options of 委托每日 |

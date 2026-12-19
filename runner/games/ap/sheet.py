@@ -15,7 +15,8 @@ from ...core.sheet import SheetError, parse_bool, parse_cells
 # mode -> (label of the on/off switch, label of the skip-once switch)
 SWITCHES = {
     "daily": ("日常任务", "日常跳过一次"),
-    "extra": ("额外任务", "额外跳过一次"),
+    "extra": ("锄大地任务", "锄大地跳过一次"),
+    "kibo": ("奇波巡游任务", "巡游跳过一次"),
 }
 # Sheet label -> (ok-ap config file, key in it, type). The label is ok-ap's own name of the option.
 DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
@@ -30,7 +31,7 @@ DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
     "使用游戏内自动战斗": ("CommissionDailyTask.json", "使用游戏内自动战斗", bool),
     "删除已读邮件": ("ClaimDailyTask.json", "删除已读邮件", bool),
 }
-OPTIONS = {"daily": DAILY_OPTIONS, "extra": {}}
+OPTIONS = {"daily": DAILY_OPTIONS, "extra": {}, "kibo": {}}
 RUNS_HEADER = ["时间", "任务", "结果", "用时(分)", "说明"]
 
 

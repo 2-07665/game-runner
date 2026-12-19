@@ -28,7 +28,7 @@ class SheetTests(unittest.TestCase):
 
     def test_switches_and_only_the_options_that_have_a_value(self):
         rows = [["日常任务", "TRUE", "家园每日", "FALSE"], ["日常跳过一次", "是", "选择委托", "常青之庇"],
-                ["额外任务", "否", "自动孵蛋", ""], ["a note", "x"]]
+                ["锄大地任务", "否", "自动孵蛋", ""], ["a note", "x"]]
         daily = parse_config(rows, "daily")
         self.assertTrue(daily.enabled and daily.skip_once)
         self.assertEqual(daily.changes, {"DailyTask.json": {"家园每日": False},

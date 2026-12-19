@@ -16,7 +16,7 @@ from ...core.sheet import SheetStore
 from . import okap, sheet as sheet_mod
 from .settings import Settings
 
-TASK_NAMES = {"daily": "日常", "extra": "额外任务"}
+TASK_NAMES = {"daily": "日常", "extra": "锄大地"}
 STATUS_NAMES = {"success": "成功", "skipped": "跳过", "failure": "失败"}
 
 
@@ -54,7 +54,7 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
         notes.append(f"读取表格配置失败，使用默认配置: {exc}")
         say(f"cannot read the Sheet, using defaults: {exc}")
     if (not config.enabled or config.skip_once) and not force:
-        notes.append(f"{TASK_NAMES[mode]}设置为不执行")
+        notes.append(f"{TASK_NAMES[mode]}任务设置为不执行")
         if config.skip_once and not dry_run and store is not None:
             try:
                 store.set_value(settings.config_tab, sheet_mod.SWITCHES[mode][1], "FALSE")
