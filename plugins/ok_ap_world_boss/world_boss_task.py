@@ -455,6 +455,7 @@ class WorldBossTask(BaseRouteTask):
         if failed:
             # Unfinished bosses are a result, not an error: an unattended run must not be retried for them.
             names = "、".join(dict.fromkeys(failed))
+            self.info_set("未完成首领", names)
             self.log_info(self.tr("以下首领未能完成: {names}").format(names=names))
         self._report.complete()
         return total
