@@ -1,4 +1,4 @@
-"""Command line: ``python wwrun.py <command>``."""
+"""Command line: ``python run.py ww <command>``."""
 
 from __future__ import annotations
 
@@ -120,5 +120,5 @@ def cmd_setup(args: argparse.Namespace) -> int:
     print(f"wrote {target}")
     for name in setup_cmd.create_log_files(target.parent / "logs"):
         print(f"created logs/{name} (AUTO-MAS wants the log file to exist)")
-    print("Next: python wwrun.py check")
+    print("Next: python run.py ww check")
     return 0

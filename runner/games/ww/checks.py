@@ -54,7 +54,7 @@ def _okww(settings: Settings) -> Iterator[Line]:
     if not python.is_file():
         yield FAIL, "ok-ww python", f"file not found: {python}"
     elif python == Path(sys.executable):
-        yield OK, "ok-ww python", f"{python} (the same Python as ww-runner)"
+        yield OK, "ok-ww python", f"{python} (the same Python as game-runner)"
     else:
         yield OK, "ok-ww python", str(python)
     missing = [n for n in ("DailyTask.json", "TacetTask.json", "Basic Options.json") if not (root / "configs" / n).is_file()]
@@ -91,7 +91,7 @@ def _sheet(settings: Settings) -> Iterator[Line]:
     try:
         rows = store.rows(settings.runs_tab)
     except Exception as exc:
-        yield FAIL, f"sheet {settings.runs_tab}", f"{exc}. Create this tab; ww-runner does not create tabs"
+        yield FAIL, f"sheet {settings.runs_tab}", f"{exc}. Create this tab; game-runner does not create tabs"
         return
     if not any(cell for row in rows for cell in row):
         yield OK, f"sheet {settings.runs_tab}", "empty; the header is written with the first row"

@@ -1,4 +1,4 @@
-"""ok-ww's own config, minus the WGC_HDR capture method. Runs inside ok-ww, not ww-runner.
+"""ok-ww's own config, minus the WGC_HDR capture method. Runs inside ok-ww, not game-runner.
 
 Used as ``python -m ok run_task <Task> -e -c wwrunner_okww_config:config`` with ok-ww's
 folder as the working directory. ok-ww tries WGC_HDR whenever plain WGC is slow to give

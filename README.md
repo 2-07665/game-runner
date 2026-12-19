@@ -1,14 +1,18 @@
-# ww-runner
+# game-runner
 
-Runs [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) tasks for Wuthering Waves, one account at a time, under [AUTO-MAS](https://github.com/AUTO-MAS-Project/AUTO-MAS).
+Runs game automation scripts one task at a time under [AUTO-MAS](https://github.com/AUTO-MAS-Project/AUTO-MAS), with switches in a Google Sheet and one result row per run.
 
 AUTO-MAS does the schedule, the retries, the notifications and the shutdown.
-ww-runner does one job per call: decide, run the task, check the result, write one row to a Google Sheet.
+game-runner does one job per call: decide, run the task, check the result, write one row to the Sheet.
+
+Games so far:
+
+- `ww`: Wuthering Waves, through [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves). The rest of this page is about it.
 
 ```
-python wwrun.py run daily
-python wwrun.py run stamina
-python wwrun.py run weekly
+python run.py ww run daily
+python run.py ww run stamina
+python run.py ww run weekly
 ```
 
 AUTO-MAS says which account. For a run by hand, add `--account cn`.
@@ -28,7 +32,7 @@ Each call:
 
 You need: Windows, the game, a working ok-ww checkout with its own `.venv`, [uv](https://docs.astral.sh/uv/), AUTO-MAS, and a Google Sheet with a service-account key file.
 
-ww-runner has its own small Python environment, so updates of ok-ww cannot disturb it. Make it once, in this folder:
+game-runner has its own small Python environment, so updates of ok-ww cannot disturb it. Make it once, in this folder:
 
 ```
 uv venv --python 3.12
@@ -37,24 +41,24 @@ uv pip install -r requirements.txt
 
 ok-ww itself is started with the Python of its own `.venv`. Set `okww_python` in `settings.toml` only if it lives elsewhere.
 
-1. Log in once in the game launcher for each server. ww-runner reads stamina through that login.
+1. Log in once in the game launcher for each server. game-runner reads stamina through that login.
 2. In this folder, run setup and answer the questions:
 
    ```
-   .venv\Scripts\python.exe wwrun.py setup
+   .venv\Scripts\python.exe run.py ww setup
    ```
 
    It writes `settings.toml`, copies the key file here and creates the empty log files AUTO-MAS asks for.
 3. Check everything. This only reads; it starts nothing.
 
    ```
-   .venv\Scripts\python.exe wwrun.py check
+   .venv\Scripts\python.exe run.py ww check
    ```
 
 4. See what a run would do, without doing it:
 
    ```
-   .venv\Scripts\python.exe wwrun.py run daily --account cn --dry-run
+   .venv\Scripts\python.exe run.py ww run daily --account cn --dry-run
    ```
 
 5. Add the scripts to AUTO-MAS (next section).
@@ -68,7 +72,7 @@ Add one **General** script per task, with one AUTO-MAS user per account. Use for
 | Field | Value |
 | --- | --- |
 | Script path | `.venv\Scripts\python.exe` in this folder |
-| Arguments | `C:/path/to/ww-runner/wwrun.py run daily` |
+| Arguments | `C:/path/to/game-runner/run.py ww run daily` |
 | Config path | `automas.ini` in this folder, mode File |
 | Config update | Never |
 | Log path | `logs/daily.log` in this folder (`<task>.log`) |
@@ -77,23 +81,23 @@ Add one **General** script per task, with one AUTO-MAS user per account. Use for
 | Error text | `WWRUN_FAILURE` |
 | Run as admin | Yes. ok-ww needs it to control the game. |
 
-AUTO-MAS tells ww-runner which account to run through the config file.
+AUTO-MAS tells game-runner which account to run through the config file.
 Each user keeps its own copy of `automas.ini` with one more line, `account = cn`.
 The copy lives in AUTO-MAS at `data/<script id>/<user id>/ConfigFile/automas.ini`.
-AUTO-MAS copies it over `automas.ini` here before that user's run. ww-runner reads the line and removes it.
+AUTO-MAS copies it over `automas.ini` here before that user's run. game-runner reads the line and removes it.
 If the line is missing, the run fails at once and says so.
 
 ## The Sheet
 
 One spreadsheet. Each account has its own settings tab (`config_sheet` in `settings.toml`).
-All accounts share one results tab, named `Runs`. Create these tabs yourself; ww-runner does not create tabs.
+All accounts share one results tab, named `Runs`. Create these tabs yourself; game-runner does not create tabs.
 
 A settings tab holds label and value pairs, side by side:
 
 | Label | Meaning |
 | --- | --- |
 | 日常任务 | Run the daily task |
-| 日常跳过一次 | Skip the next daily run. ww-runner clears it after use. |
+| 日常跳过一次 | Skip the next daily run. game-runner clears it after use. |
 | 体力任务 | Run the stamina task |
 | 体力跳过一次 | Skip the next stamina run. Cleared after use. |
 | 刷什么 | What to farm: 无音区, 凝素领域 or 模拟领域 |
@@ -102,7 +106,7 @@ A settings tab holds label and value pairs, side by side:
 
 If the Sheet cannot be read, the run goes on with defaults and says so in the log.
 
-The results tab has this first row. ww-runner writes it when the tab is empty:
+The results tab has this first row. game-runner writes it when the tab is empty:
 
 | 时间 | 账号 | 任务 | 结果 | 用时(分) | 体力 | 后备 | 日常点数 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -130,8 +134,8 @@ Look here, in this order:
 Common reasons:
 
 - **Cannot read stamina.** Open the game launcher and log in again.
-- **网络异常 box, or timed out.** ww-runner clicks 重试, clicks the black screen that can follow it, then starts the game again up to twice. If that still fails, AUTO-MAS retries by itself.
-- **Anything else.** Run `python wwrun.py check`, then the same command with `--dry-run`.
+- **网络异常 box, or timed out.** game-runner clicks 重试, clicks the black screen that can follow it, then starts the game again up to twice. If that still fails, AUTO-MAS retries by itself.
+- **Anything else.** Run `python run.py ww check`, then the same command with `--dry-run`.
 
 需检查 in the Sheet means the task finished but something looked off. AUTO-MAS counts it as a success.
 

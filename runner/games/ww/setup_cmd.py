@@ -22,7 +22,7 @@ def interactive(project_root: Path, ask: Callable[[str], str] = input, say: Call
         answer = ask(f"{text}{f' [{default}]' if default else ''}: ").strip("﻿ \t\r\n\"")
         return answer or default
 
-    say("ww-runner setup. Press Enter to accept the value in [brackets].")
+    say("game-runner setup. Press Enter to accept the value in [brackets].")
     okww = Path(question("Folder of ok-wuthering-waves (the one with main.py)"))
     if not (okww / "main.py").is_file():
         raise ValueError(f"main.py not found in {okww}")
@@ -62,7 +62,7 @@ def interactive(project_root: Path, ask: Callable[[str], str] = input, say: Call
 
 def render(okww_path: Path, sheet_id: str, accounts: dict[str, dict]) -> str:
     lines = [
-        "# ww-runner settings for this machine. Keep this file private.",
+        "# game-runner settings for this machine. Keep this file private.",
         f"okww_path = {_q(str(okww_path))}",
         "",
         "[sheet]",

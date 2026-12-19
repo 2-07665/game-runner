@@ -78,7 +78,7 @@ def settings_path(explicit: str | os.PathLike | None = None) -> Path:
 def load(explicit: str | os.PathLike | None = None) -> Settings:
     path = settings_path(explicit)
     if not path.is_file():
-        raise SettingsError(f"Settings file not found: {path}. Run: python wwrun.py setup")
+        raise SettingsError(f"Settings file not found: {path}. Run: python run.py ww setup")
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except tomllib.TOMLDecodeError as exc:
