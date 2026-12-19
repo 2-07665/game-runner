@@ -77,9 +77,12 @@ def cmd_check(args: argparse.Namespace) -> int:
         report((settings.apap_path / "APAP-实机.exe").is_file(), "AutoPilot", str(settings.apap_path))
         print(f"{'OK  ' if settings.kibo.get('discord_webhook') else 'NOTE'} kibo discord_webhook: "
               + ("set" if settings.kibo.get("discord_webhook") else "not set; finds are only logged"))
-    for file in sorted({file for options in sheet_mod.OPTIONS.values() for file, _, _ in options.values()}):
+    for file in sorted({file for _, (file, _, _) in sheet_mod.DAILY_OPTIONS.items()}):
         found = (settings.okap_path / "configs" / file).is_file()
         report(found, f"ok-ap configs/{file}", "found" if found else "missing; open ok-ap once so it writes its config files")
+    for file in sorted({file for _, (file, _, _) in sheet_mod.EXTRA_OPTIONS.items()}):
+        if not (settings.okap_path / "configs" / file).is_file():  # a plugin's file appears after its first run
+            print(f"NOTE ok-ap configs/{file}: not there yet; ok-ap writes it when the task first runs")
     try:
         store = SheetStore.open(settings.sheet.id, settings.sheet.service_account_file)
         rows = store.rows(settings.config_tab)
