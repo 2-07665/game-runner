@@ -1,10 +1,10 @@
 # Maintaining game-runner
 
-Most of this page is about Wuthering Waves, the first game. Azur Promilia has its own section near the end.
+How to use game-runner is in the other pages of this folder. This page is for changing it. Most of it is about Wuthering Waves, the first game; Azur Promilia has its own section near the end.
 
 ## Tests
 
-Run from this folder, with game-runner's own Python:
+Run from the repository folder, with game-runner's own Python:
 
 ```
 .venv\Scripts\python.exe -m unittest discover -s tests

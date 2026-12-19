@@ -19,7 +19,7 @@ GAME_PROCESSES = ("AzurPromilia.exe", "AzurPromiliaJP.exe")
 TASKS = {"daily": "DailyTask"}  # mode -> ok-ap task class; "extra" comes from settings
 TIMEOUTS = {"daily": 25 * 60}  # seconds, whole attempt; extra has extra_minutes in settings, kibo its own limits
 
-# Log lines we react to. They are listed in MAINTAINING.md.
+# Log lines we react to. They are listed in docs/maintaining.md.
 START_FAILED = ("waiting for game to start timed out", "do_start exception")
 INCOMPLETE = re.compile(r"以下任务未完成或失败: ?(?P<which>.*)$")  # DailyTask: sub-tasks that returned False
 FAIL_MARK = re.compile(r"任务失败标记 \| (?P<reason>.*)$")

@@ -24,7 +24,7 @@ from .settings import Account
 GAME_PROCESSES = ("Wuthering Waves.exe", "Client-Win64-Shipping.exe")
 TIMEOUTS = {"daily": 40 * 60, "stamina": 20 * 60, "weekly": 40 * 60}  # seconds, whole attempt
 
-# Log lines we react to. They are listed in MAINTAINING.md.
+# Log lines we react to. They are listed in docs/maintaining.md.
 TASK_STOPPED = okscript.TASK_STOPPED
 TASK_ERROR_INFO = re.compile(r":info_set (?:Error|错误|錯誤)\s+(?P<reason>\S.*)$")
 STAMINA_SEEN = re.compile(r":info_set (?P<kind>current_stamina|back_up_stamina) (?P<value>\d+)\s*$")
