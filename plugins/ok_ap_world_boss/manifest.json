@@ -1,0 +1,11 @@
+{
+  "tasks": [
+    [
+      "plugin",
+      "WorldBossTask"
+    ]
+  ],
+  "file_name": "ok_ap_world_boss",
+  "script_name": "地图首领讨伐",
+  "version": "1.0.0"
+}
