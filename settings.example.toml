@@ -31,7 +31,8 @@ okap_path = "C:\\path\\to\\ok-ap"
 # okap_python = "..."    # only if ok-ap's Python is not <okap_path>\\.venv\\Scripts\\python.exe
 config_tab = "AP_Config"
 runs_tab = "AP_Runs"
-# extra_task = "MyTask"  # class name of the ok-ap task that `run.py ap run extra` starts
+# extra_task = "WorldBossTask"  # class name of the ok-ap task that `run.py ap run extra` starts
+# extra_minutes = 180     # its time limit
 # apap_path = "C:\\path\\to\\AzurPromilia-AutoPilot"   # for `run.py ap run kibo`
 # sheet_id = "..."       # only if this game uses another spreadsheet than [sheet]
 

@@ -65,6 +65,13 @@ class LogTests(unittest.TestCase):
         self.assertEqual(run_mod.judge(read(["DailyTask:开始任务: 家园每日"])), ("failure", "ok-ap 未报告任务完成"))
         self.assertIsNone(okap.read_line(LINE.format(level="DEBUG", text="x:Successfully Executed Task"), okap.Outcome()))
 
+    def test_unfinished_bosses_are_a_note_not_a_failure(self):
+        outcome = read(["WorldBossTask:以下首领未能完成: 菜鸡、大王", "TaskExecutor:Successfully Executed Task, Exiting Game and App!"])
+        self.assertEqual(run_mod.judge(outcome), ("success", ""))
+        self.assertEqual(outcome.notes, ["以下首领未能完成: 菜鸡、大王"])
+        self.assertEqual(parse_config([["每个首领最多击败次数", "1"]], "extra").changes,
+                         {"WorldBossTask.json": {"每个首领最多击败次数": 1}})
+
     def test_command_names_the_task_by_class(self):
         self.assertEqual(okap.command(Path("py"), "DailyTask")[1:], ["main.py", "-t", "DailyTask", "-e"])
 

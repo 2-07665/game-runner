@@ -168,11 +168,18 @@ The settings tab (`AP_Config`) uses the same label and value pairs:
 | 自动孵蛋, 自动买种子, 自动添加种子, 孵化带特殊标志的蛋 | Options of 家园每日 |
 | 选择委托, 使用游戏内自动战斗 | Options of 委托每日 |
 | 删除已读邮件 | Option of 每日收菜 |
+| 每个首领最多击败次数 | Option of the world boss plugin (`extra`) |
 
 The option labels are ok-ap's own names. An option that is missing or empty in the Sheet stays as it is in ok-ap, so list only the ones you want to control from the Sheet. Options are written into ok-ap's config files for the run and put back afterwards.
 
 The results tab (`AP_Runs`) gets one row per run: 时间, 任务, 结果, 用时(分), 说明.
 A daily run fails when ok-ap reports parts as 未完成或失败, so AUTO-MAS tries again.
+
+### Our own ok-ap plugins
+
+`plugins/` holds ok-ap plugins that are maintained here, one folder each with a `manifest.json`. Before a run, game-runner copies a folder that differs into ok-ap's `ok_import` folder, which is where ok-ap loads plugins from. Edit them here, not there.
+
+- `ok_ap_world_boss` (地图首领讨伐, class `WorldBossTask`): visits the map bosses. Set `extra_task = "WorldBossTask"`. A flying mount must be selected in the game. Bosses it could not finish are listed in the 说明 column; the run still counts as done. The time limit is `extra_minutes` in `[ap]`, 180 unless set.
 
 ### The special kibo scan
 

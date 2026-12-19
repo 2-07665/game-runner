@@ -31,7 +31,10 @@ DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
     "使用游戏内自动战斗": ("CommissionDailyTask.json", "使用游戏内自动战斗", bool),
     "删除已读邮件": ("ClaimDailyTask.json", "删除已读邮件", bool),
 }
-OPTIONS = {"daily": DAILY_OPTIONS, "extra": {}, "kibo": {}}
+EXTRA_OPTIONS: dict[str, tuple[str, str, type]] = {  # for our world boss plugin
+    "每个首领最多击败次数": ("WorldBossTask.json", "每个首领最多击败次数", int),
+}
+OPTIONS = {"daily": DAILY_OPTIONS, "extra": EXTRA_OPTIONS, "kibo": {}}
 # Labels that only help the person fill the tab in, e.g. the category that narrows the 选择委托 dropdown.
 HELPER_LABELS = {"委托类别"}
 RUNS_HEADER = ["时间", "任务", "结果", "用时(分)", "说明"]

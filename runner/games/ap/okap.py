@@ -23,6 +23,7 @@ TIMEOUTS = {"daily": 25 * 60}  # seconds, whole attempt; extra has extra_minutes
 START_FAILED = ("waiting for game to start timed out", "do_start exception")
 INCOMPLETE = re.compile(r"以下任务未完成或失败: ?(?P<which>.*)$")  # DailyTask: sub-tasks that returned False
 FAIL_MARK = re.compile(r"任务失败标记 \| (?P<reason>.*)$")
+UNFINISHED = re.compile(r"(?P<note>以下首领未能完成.*)$")  # our world boss plugin: a note, not a failure
 
 
 @dataclass
@@ -54,6 +55,9 @@ def read_line(line: str, outcome: Outcome) -> str | None:
     elif mark := FAIL_MARK.search(text):
         if mark["reason"] not in outcome.notes:
             outcome.notes.append(mark["reason"].strip())
+    elif unfinished := UNFINISHED.search(text):
+        if unfinished["note"] not in outcome.notes:
+            outcome.notes.append(unfinished["note"].strip())
     return f"ok-ap {level} {text}"
 
 
