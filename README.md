@@ -201,7 +201,7 @@ In AUTO-MAS: log `logs/update.log`, success text `UPDATE_SUCCESS`, error text `U
 | --- | --- |
 | `Close-WutheringWaves.ps1`, `Close-AzurPromilia.ps1` | After-task hook of each user: nothing stays open, also when AUTO-MAS stopped a run at a time limit |
 | `Heartbeat-Queue<N>-Start.ps1`, `-End.ps1` | Before and after a queue: ping [Healthchecks](https://healthchecks.io). Copy `heartbeat-urls.example.psd1` to `heartbeat-urls.psd1` and fill in the URLs |
-| `Start-Snowbreak.ps1` | Starts Snowbreak through Steam and waits for its window, for a script AUTO-MAS runs itself |
+| `Start-Snowbreak.ps1`, `Close-Snowbreak.ps1` | Start Snowbreak through Steam and wait for its window; close it afterwards. For a script AUTO-MAS runs itself |
 
 ## Licence
 
