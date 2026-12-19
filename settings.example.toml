@@ -32,4 +32,17 @@ okap_path = "C:\\path\\to\\ok-ap"
 config_tab = "AP_Config"
 runs_tab = "AP_Runs"
 # extra_task = "MyTask"  # class name of the ok-ap task that `run.py ap run extra` starts
+# apap_path = "C:\\path\\to\\AzurPromilia-AutoPilot"   # for `run.py ap run kibo`
 # sheet_id = "..."       # only if this game uses another spreadsheet than [sheet]
+
+# The special kibo scan posts its finds, with pictures, to a Discord channel.
+# Discord: Edit Channel > Integrations > Webhooks > New Webhook > Copy Webhook URL.
+# [ap.kibo]
+# discord_webhook = ""
+# notify_when_empty = false
+
+# ---- Script updates (python run.py update) ----
+# ""  follow the newest stable release;  "v3.8.27"  stay on this release;  "hold"  do not touch
+[update]
+ok-ww = ""
+ok-ap = ""

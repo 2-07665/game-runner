@@ -1,4 +1,4 @@
-"""``run <daily|extra>``: one ok-ap task.
+"""``run <daily|extra|kibo>``: one ok-ap task, or the special kibo scan.
 
 Steps: Sheet switches and options -> config overlay -> ok-ap (it starts the game) ->
 verdict from ok-ap's log -> Sheet row -> final line.
@@ -13,15 +13,15 @@ from ...core.overlay import ConfigOverlay
 from ...core.process import save_screenshot
 from ...core.runlog import RunLog
 from ...core.sheet import SheetStore
-from . import okap, sheet as sheet_mod
+from . import kibo, okap, sheet as sheet_mod
 from .settings import Settings
 
-TASK_NAMES = {"daily": "日常", "extra": "锄大地"}
+TASK_NAMES = {"daily": "日常", "extra": "锄大地", "kibo": "奇波巡游"}
 STATUS_NAMES = {"success": "成功", "skipped": "跳过", "failure": "失败"}
 
 
 def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, force: bool = False,
-        now: Callable[[], dt.datetime] = lambda: dt.datetime.now().astimezone()) -> int:
+        report_only: bool = False, now: Callable[[], dt.datetime] = lambda: dt.datetime.now().astimezone()) -> int:
     started, say, notes = now(), log.line, []
     say(f"{'DRY RUN: ' if dry_run else ''}{mode}")
     backup_dir = settings.state_dir / "ap-overlay-backup"
@@ -33,7 +33,7 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
     def finish(status: str, problem: str = "") -> int:
         minutes = round(max(0.0, (now() - started).total_seconds()) / 60, 1)
         row = [started.strftime("%Y-%m-%d %H:%M:%S"), TASK_NAMES[mode], STATUS_NAMES[status], minutes,
-               "; ".join(filter(None, [*notes, problem]))]
+               "; ".join(filter(None, [*notes, problem]))]  # ``problem`` is also the place for a result summary
         if dry_run:
             say(f"would add to {settings.runs_tab}: {row}")
         else:
@@ -65,6 +65,8 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
         return finish("skipped")
 
     # 2. The task.
+    if mode == "kibo":
+        return _kibo(settings, say, finish, log, dry_run, report_only)
     task = okap.TASKS.get(mode) or settings.extra_task
     if not task:
         return finish("failure", "set extra_task in settings.toml [ap] (the class name of the ok-ap task)")
@@ -90,6 +92,22 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
     status, problem = judge(outcome)
     notes.extend(outcome.notes)
     return finish(status, problem)
+
+
+def _kibo(settings: Settings, say, finish, log: RunLog, dry_run: bool, report_only: bool) -> int:
+    """The special kibo scan: ok-ap logs in, AutoPilot patrols, finds go to Discord."""
+    if settings.apap_path is None or not (settings.apap_path / "APAP-实机.exe").is_file():
+        return finish("failure", "AutoPilot was not found; set apap_path in settings.toml [ap]")
+    if dry_run:
+        say(f"would log in with ok-ap ({kibo.OKAP_LOGIN_TASK}), then start AutoPilot in {settings.apap_path}")
+        say("Discord webhook: " + ("set" if settings.kibo.get("discord_webhook") else "not set, no message would be sent"))
+        return log.finish(True, "dry run, nothing was started or written")
+    kibo.configure(settings.okap_path, settings.okap_python, settings.apap_path, settings.root / "kibo", settings.kibo, say)
+    if report_only:
+        ok, summary = kibo.report_only()
+        return log.finish(ok, summary)
+    ok, summary = kibo.scan()
+    return finish("success", summary) if ok else finish("failure", summary)
 
 
 def judge(outcome: okap.Outcome) -> tuple[str, str]:

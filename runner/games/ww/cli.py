@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 
 from ...core.automas import ACCOUNT_FILE, take_account
 from ...core.runlog import RunLog
-from . import TAG, checks, run as run_mod, settings as settings_mod, setup_cmd
+from . import TAG, checks, okww, run as run_mod, settings as settings_mod, setup_cmd
 from .settings import Settings, SettingsError
 from .status import read_status
 
@@ -43,6 +42,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="decide and print; start and write nothing")
     p.add_argument("--force", action="store_true", help="run even if the Sheet or the decision says skip")
     p.set_defaults(handler=cmd_run)
+
+    p = commands.add_parser("close", help="close the game and ok-ww (for an AUTO-MAS after-task hook)")
+    p.set_defaults(handler=cmd_close)
 
     p = commands.add_parser("setup", help="create settings.toml (asks a few questions)")
     p.add_argument("--force", action="store_true", help="replace an existing settings.toml")
@@ -104,6 +106,13 @@ def cmd_check(args: argparse.Namespace) -> int:
             worst = level
     print({checks.OK: "All good.", checks.WARN: "Usable, with warnings.", checks.FAIL: "Not ready: fix the FAIL lines."}[worst])
     return 1 if worst == checks.FAIL else 0
+
+
+def cmd_close(args: argparse.Namespace) -> int:
+    settings = settings_mod.load(args.settings)
+    okww.kill_stray_okww(okww.okww_python(settings.okww_path, settings.okww_python))
+    okww.kill_game()
+    return 0
 
 
 def cmd_setup(args: argparse.Namespace) -> int:

@@ -130,5 +130,29 @@ class WholeRunTests(unittest.TestCase):
         self.assertTrue(any("ok:args -t MyTask -e" in line for line in lines))
 
 
+class KiboAndUpdateTests(unittest.TestCase):
+    def test_kibo_needs_autopilot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            settings = settings_mod.parse({"ap": {"okap_path": str(root), "okap_python": sys.executable}},
+                                          root / "settings.toml")
+            log = RunLog(root / "ap.log", "APRUN", echo=False)
+            self.assertEqual(run_mod.run(settings, "kibo", log), 1)
+            self.assertIn("apap_path", (root / "ap.log").read_text(encoding="utf-8"))
+
+    def test_kibo_settings_and_log_sink(self):
+        from runner.games.ap import kibo
+        lines = []
+        kibo.configure("C:/ok-ap", "py", "C:/apap", "C:/data", {"discord_webhook": ""}, lines.append)
+        kibo.notify("hello")
+        self.assertEqual(lines, ["no discord_webhook in settings.toml [ap.kibo]; message not sent"])
+        self.assertTrue(kibo.APAP_EXE.endswith("APAP-实机.exe"))
+
+    def test_newest_stable_release(self):
+        from runner import update
+        self.assertEqual(update.newest_stable(["v3.8.9", "v3.8.28", "v3.9.0-beta", "nightly"]), "v3.8.28")
+        self.assertIsNone(update.newest_stable(["v1.0-rc1"]))
+
+
 if __name__ == "__main__":
     unittest.main()

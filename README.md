@@ -147,7 +147,9 @@ Common reasons:
 ```
 python run.py ap run daily     ok-ap's 一键日常 (DailyTask)
 python run.py ap run extra     the ok-ap task named by extra_task in settings.toml
+python run.py ap run kibo      the special kibo scan with AzurPromilia-AutoPilot
 python run.py ap check
+python run.py ap close         close the game, ok-ap and AutoPilot
 ```
 
 ok-ap starts and closes the game itself. game-runner closes a game left over from an earlier attempt first, and closes everything after a failure.
@@ -159,8 +161,9 @@ The settings tab (`AP_Config`) uses the same label and value pairs:
 
 | Label | Meaning |
 | --- | --- |
-| 日常任务, 锄大地任务 | Run this task (`daily`, `extra`). Empty means yes. |
-| 日常跳过一次, 锄大地跳过一次 | Skip the next run. Cleared after use. |
+| 日常任务, 锄大地任务, 奇波巡游任务 | Run this task (`daily`, `extra`, `kibo`). Empty means yes. |
+| 日常跳过一次, 锄大地跳过一次, 巡游跳过一次 | Skip the next run. Cleared after use. |
+| 委托类别 | Not read. It only narrows the 选择委托 dropdown in the Sheet. |
 | 家园每日, 委托每日, 每日收菜 | Which parts 一键日常 runs |
 | 自动孵蛋, 自动买种子, 自动添加种子, 孵化带特殊标志的蛋 | Options of 家园每日 |
 | 选择委托, 使用游戏内自动战斗 | Options of 委托每日 |
@@ -170,6 +173,35 @@ The option labels are ok-ap's own names. An option that is missing or empty in t
 
 The results tab (`AP_Runs`) gets one row per run: 时间, 任务, 结果, 用时(分), 说明.
 A daily run fails when ok-ap reports parts as 未完成或失败, so AUTO-MAS tries again.
+
+### The special kibo scan
+
+`run.py ap run kibo` lets ok-ap log in, then starts [AzurPromilia-AutoPilot](https://github.com/xeKapw/AzurPromilia-AutoPilot) without its window and has it patrol the maps saved in its own settings. It needs `apap_path` in `[ap]`, and administrator rights, which AUTO-MAS has.
+At the end the finds go to a Discord channel as one message with a picture per find (`discord_webhook` in `[ap.kibo]`). A day without finds sends nothing unless `notify_when_empty` is true.
+A map counts as done when AutoPilot has a result for it, also with skipped routes; the note says so. Only a map with no result fails the run.
+Report pictures and every icon crop are kept in the `kibo` folder here.
+`python run.py ap run kibo --report-only` sends the report of the last saved patrols again, marked 测试, without starting the game.
+In AUTO-MAS give this script a hard time limit of 120 minutes; a scan takes about an hour.
+
+## Script updates
+
+```
+python run.py update
+```
+
+Moves ok-ww and ok-ap, as named in `settings.toml`, to their newest stable release tag and syncs their packages with uv. On a failure it goes back to the version before.
+`[update]` in `settings.toml` can keep a script on one version or leave it alone; `settings.example.toml` shows how.
+In AUTO-MAS: log `logs/update.log`, success text `UPDATE_SUCCESS`, error text `UPDATE_FAILURE`. Put it first in the daily queue.
+
+## Hooks
+
+`hooks/` holds small PowerShell files for AUTO-MAS.
+
+| File | Use |
+| --- | --- |
+| `Close-WutheringWaves.ps1`, `Close-AzurPromilia.ps1` | After-task hook of each user: nothing stays open, also when AUTO-MAS stopped a run at a time limit |
+| `Heartbeat-Queue<N>-Start.ps1`, `-End.ps1` | Before and after a queue: ping [Healthchecks](https://healthchecks.io). Copy `heartbeat-urls.example.psd1` to `heartbeat-urls.psd1` and fill in the URLs |
+| `Start-Snowbreak.ps1` | Starts Snowbreak through Steam and waits for its window, for a script AUTO-MAS runs itself |
 
 ## Licence
 

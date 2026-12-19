@@ -1,5 +1,7 @@
 """Entry point: ``python run.py <game> <command>``, for example ``python run.py ww run daily``.
 
+``python run.py update`` moves the game scripts to their newest stable release.
+
 Works from any working directory, without installing the package.
 """
 
@@ -13,8 +15,10 @@ GAMES = ("ww", "ap")
 
 
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "update":
+        return importlib.import_module("runner.update").main(argv[1:])
     if not argv or argv[0] not in GAMES:
-        print(f"usage: python run.py <{'|'.join(GAMES)}> <command> ...", file=sys.stderr)
+        print(f"usage: python run.py <{'|'.join(GAMES)}> <command> ...   or   python run.py update", file=sys.stderr)
         return 2
     return importlib.import_module(f"runner.games.{argv[0]}.cli").main(argv[1:])
 

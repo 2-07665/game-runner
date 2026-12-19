@@ -14,3 +14,9 @@ __pycache__/
 *.pyc
 .venv/
 
+
+# Kibo scan: report pictures and the icon archive
+kibo/
+
+# Healthchecks ping URLs
+hooks/heartbeat-urls.psd1

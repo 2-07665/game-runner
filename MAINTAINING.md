@@ -36,7 +36,9 @@ The tests use no network, no game and no real Sheet.
 | `runner/games/ww/okww.py` | Starts the game and ok-ww, reads the ok-ww log, kills on failure |
 | `runner/games/ww/gamewin.py` | Finds the game window and the 网络异常 box, presses 重试 (Win32 only, no OCR) |
 | `runner/games/ww/checks.py`, `setup_cmd.py`, `settings.py` | `check`, `setup`, the `[ww]` settings |
-| `runner/games/ap/` | Azur Promilia: `cli.py`, `run.py`, `okap.py` (ok-ap driver and log lines), `sheet.py` (labels and options), `settings.py` |
+| `runner/games/ap/` | Azur Promilia: `cli.py`, `run.py`, `okap.py` (ok-ap driver and log lines), `sheet.py` (labels and options), `settings.py`, `kibo.py` and `kibo_pictures.py` (the special kibo scan) |
+| `runner/update.py` | Moves the script checkouts to their newest stable tag |
+| `hooks/` | PowerShell files AUTO-MAS runs before and after tasks and queues |
 
 `runner/core` knows nothing about any game. A game folder may import from `core`, never from another game.
 
@@ -112,6 +114,19 @@ ok-ww handles the game's update prompt (游戏即将重启) itself and starts th
 | `waiting for game to start timed out`, `do_start exception` | Game start failed |
 | `以下任务未完成或失败: [...]` | 一键日常 finished but parts did not: counted as a failure |
 | `任务失败标记 \| <part>: <reason>` | Reason, for the Sheet row |
+
+### The kibo scan
+
+- `kibo.py` is one self-contained module, standard library only. `kibo.configure` gives it the machine's paths and the log sink; `scan` and `report_only` return `(ok, summary)`.
+- Login: ok-ap runs `ClaimDailyTask` without `-e`, so the game stays open. It logs no "finished" line then; the task counts as done when its last line is `Page arrived: page_main` and the log stays quiet for 30 seconds. ok-ap is then stopped without its child, the game.
+- AutoPilot is started as `APAP-实机.exe --real --serve-only --port 8776` with a one-time token in `KIBO_TOKEN`, sent as the `X-Kibo-Token` header. It has no quit call; the process is killed.
+- Species names come from AutoPilot's habitat tables, not from its sightings, which never name a species.
+- `kibo_pictures.py` runs under ok-ap's Python, because it needs Pillow and game-runner's own environment does not have it.
+
+## Other things worth knowing
+
+- AUTO-MAS stops every process that runs a script's `python.exe` when an attempt starts. All scripts here share one `.venv`, so do not run anything else from it while a queue is active.
+- `python run.py update` syncs each script's `.venv` exactly. Nothing of ours may live in those.
 
 ## Adding a game
 
