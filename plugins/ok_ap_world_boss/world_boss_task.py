@@ -135,9 +135,6 @@ class TakeoffError(RouteNavigationError):
 
 
 class WorldBossTask(BaseRouteTask):
-    # Resume safely from the adventure map, including a previously open marker.
-    ensure_main_on_start = False
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "地图首领讨伐"
@@ -456,9 +453,9 @@ class WorldBossTask(BaseRouteTask):
             else:
                 pending.append(entry)
         if failed:
-            raise RuntimeError(
-                self.tr("以下首领未能完成，请检查地图和飞行坐骑：{names}").format(names="、".join(failed))
-            )
+            # Unfinished bosses are a result, not an error: an unattended run must not be retried for them.
+            names = "、".join(dict.fromkeys(failed))
+            self.log_info(self.tr("以下首领未能完成: {names}").format(names=names))
         self._report.complete()
         return total
 
