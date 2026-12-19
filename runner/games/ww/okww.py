@@ -15,23 +15,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from ...core.process import LogFollower, kill_images, kill_python, run_quiet, save_screenshot  # noqa: F401
+from ...core import okscript
+from ...core.process import LogFollower, kill_images, kill_python, save_screenshot  # noqa: F401
 from ...core.progress import Progress
 from . import gamewin
 from .settings import Account
 
 GAME_PROCESSES = ("Wuthering Waves.exe", "Client-Win64-Shipping.exe")
 TIMEOUTS = {"daily": 40 * 60, "stamina": 20 * 60, "weekly": 40 * 60}  # seconds, whole attempt
-ERROR_GRACE_SECONDS = 15  # after a task error, let ok-ww save its screenshot, then stop it
 
 # Log lines we react to. They are listed in MAINTAINING.md.
-LOG_LINE = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ (?P<level>\w+) \S+ (?P<text>.*)$")
-TASK_STOPPED = re.compile(r"TaskExecutor:(?P<name>.*?) exception stopped")
+TASK_STOPPED = okscript.TASK_STOPPED
 TASK_ERROR_INFO = re.compile(r":info_set (?:Error|错误|錯誤)\s+(?P<reason>\S.*)$")
 STAMINA_SEEN = re.compile(r":info_set (?P<kind>current_stamina|back_up_stamina) (?P<value>\d+)\s*$")
 # After its last spend ok-ww logs what is left, as plain text: "current stamina: 19 not enough to continue".
 STAMINA_LEFT = re.compile(r":current stamina: (?P<value>\d+) (?:not enough to continue|must_use completed)")
-TASK_FINISHED = "Successfully Executed Task"
+TASK_FINISHED = okscript.TASK_FINISHED
 START_FAILED = "ok:start error"  # ok-ww gave up waiting for the game window, then exits with code 0
 GAME_CLIENT = GAME_PROCESSES[1]
 GAME_START_SECONDS = 300  # for the game window to appear after one launch, 重试 clicks included
@@ -41,12 +40,8 @@ BENIGN_ERRORS = ("can not battle pass, maybe ended",)
 
 
 @dataclass
-class Outcome:
-    finished: bool = False  # ok-ww said the task ran to the end
+class Outcome(okscript.Outcome):
     garden_done: bool = False
-    error: str = ""  # fatal: the attempt failed
-    warnings: list[str] = field(default_factory=list)  # task-level errors ok-ww carried on from
-    exit_code: int | None = None
     # [stamina, backup] as the game showed them before each spend, then what ok-ww said was left at the end.
     stamina_seen: list[list[int]] = field(default_factory=list)
 
@@ -90,10 +85,10 @@ def okww_environment() -> dict[str, str]:
 
 def read_line(line: str, outcome: Outcome) -> str | None:
     """Update ``outcome`` from one ok-ww log line. Returns the text to relay, if any."""
-    match = LOG_LINE.match(line.rstrip())
-    if not match or match["level"] == "DEBUG":
+    parsed = okscript.parse_line(line)
+    if parsed is None:
         return None
-    text = match["text"]
+    level, text = parsed
     if START_FAILED in text:
         outcome.error = outcome.error or "ok-ww could not start the task (game window not ready in time)"
     elif stopped := TASK_STOPPED.search(text):
@@ -114,7 +109,7 @@ def read_line(line: str, outcome: Outcome) -> str | None:
         outcome.stamina_seen.append([int(left["value"]), backup])
     if "GardenTask" in text and any(marker in text for marker in GARDEN_DONE):
         outcome.garden_done = True
-    return f"ok-ww {match['level']} {text}"
+    return f"ok-ww {level} {text}"
 
 
 def kill_game() -> None:
@@ -193,51 +188,15 @@ def run_task(okww_path: Path, account: Account, task: str, timeout: float, log: 
             on_failure()
         kill_game()
         return outcome
-    follower = LogFollower(okww_path / "logs")
-    console_log.parent.mkdir(parents=True, exist_ok=True)
-    with console_log.open("w", encoding="utf-8", errors="replace") as console:
-        log(f"starting ok-ww task {task}")
-        process = subprocess.Popen(okww_command(task, python), cwd=str(okww_path), stdout=console, env=okww_environment(),
-                                   stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        deadline = time.monotonic() + timeout
-        stop_at: float | None = None
-        last_relayed = ""
-        try:
-            while True:
-                for line in follower.new_lines():
-                    relay = read_line(line, outcome)
-                    if relay and relay != last_relayed:
-                        log(relay)
-                        last_relayed = relay
-                now = time.monotonic()
-                if process.poll() is not None:
-                    break
-                if outcome.error and stop_at is None:
-                    stop_at = now + ERROR_GRACE_SECONDS
-                if stop_at is not None and now >= stop_at:
-                    break
-                if now >= deadline:
-                    outcome.error = f"timed out after {timeout / 60:g} minutes"
-                    break
-                if note := progress.poll(now):
-                    log(note)
-                time.sleep(1)
-        finally:
-            if outcome.error:
-                for line in gamewin.describe_windows(account.game_exe.parent):
-                    log(f"game window: {line}")
-            if outcome.error and on_failure is not None:
-                on_failure()  # while the game is still on screen
-            if process.poll() is None:
-                run_quiet(["taskkill", "/F", "/T", "/PID", str(process.pid)])
-                try:
-                    process.wait(timeout=30)
-                except subprocess.TimeoutExpired:
-                    pass
-            outcome.exit_code = process.poll()
-            kill_game()
-    for line in follower.new_lines():  # lines written while ok-ww was closing
-        read_line(line, outcome)
-    if not outcome.error and not outcome.finished and outcome.exit_code:
-        outcome.error = f"ok-ww exited with code {outcome.exit_code} before the task finished; see {console_log.name}"
+    def failed() -> None:  # while the game is still on screen
+        for line in gamewin.describe_windows(account.game_exe.parent):
+            log(f"game window: {line}")
+        if on_failure is not None:
+            on_failure()
+
+    log(f"starting ok-ww task {task}")
+    okscript.follow(okww_command(task, python), okww_path, okww_path / "logs", console_log,
+                    lambda line: read_line(line, outcome), outcome, timeout, log, progress,
+                    env=okww_environment(), on_failure=failed, name="ok-ww")
+    kill_game()
     return outcome

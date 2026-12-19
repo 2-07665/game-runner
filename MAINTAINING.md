@@ -1,5 +1,7 @@
 # Maintaining game-runner
 
+Most of this page is about Wuthering Waves, the first game. Azur Promilia has its own section near the end.
+
 ## Tests
 
 Run from this folder, with game-runner's own Python:
@@ -21,6 +23,8 @@ The tests use no network, no game and no real Sheet.
 | `runner/core/process.py` | Follows a script's log files, stops programs, takes the failure screenshot |
 | `runner/core/progress.py` | Progress lines while the game is alive and using CPU |
 | `runner/core/automas.py` | Reads the account AUTO-MAS left in `automas.ini` |
+| `runner/core/settings.py` | Loads `settings.toml`: the shared `[sheet]` and one table per game |
+| `runner/core/okscript.py` | Runs one task of an ok-script project and follows its log until it ends, fails or times out |
 | `runner/games/ww/cli.py` | Commands: `run`, `stamina`, `check`, `setup` |
 | `runner/games/ww/run.py` | One run from start to final line |
 | `runner/games/ww/stamina.py` | Stamina prediction and the burn decision |
@@ -31,7 +35,8 @@ The tests use no network, no game and no real Sheet.
 | `runner/games/ww/overlay.py` | Which ok-ww config keys each task sets |
 | `runner/games/ww/okww.py` | Starts the game and ok-ww, reads the ok-ww log, kills on failure |
 | `runner/games/ww/gamewin.py` | Finds the game window and the 网络异常 box, presses 重试 (Win32 only, no OCR) |
-| `runner/games/ww/checks.py`, `setup_cmd.py`, `settings.py` | `check`, `setup`, `settings.toml` |
+| `runner/games/ww/checks.py`, `setup_cmd.py`, `settings.py` | `check`, `setup`, the `[ww]` settings |
+| `runner/games/ap/` | Azur Promilia: `cli.py`, `run.py`, `okap.py` (ok-ap driver and log lines), `sheet.py` (labels and options), `settings.py` |
 
 `runner/core` knows nothing about any game. A game folder may import from `core`, never from another game.
 
@@ -92,6 +97,25 @@ If AUTO-MAS stops game-runner at one of its time limits, ok-ww and the game are 
 ## Game updates
 
 ok-ww handles the game's update prompt (游戏即将重启) itself and starts the game again. Seen working on 2026-12-11; such a run takes a few minutes longer.
+
+## Azur Promilia (ok-ap)
+
+- ok-ap is started as `python main.py -t <TaskClass> -e` with the Python of its own `.venv`, in its own folder. The task is named by class: positions in ok-ap's task list change between versions. Tasks in ok-ap's `ok_tasks` folder and plugins in `ok_import` are started the same way.
+- ok-ap starts the game. After a success `-e` closes the game and ok-ap. After a failure both stay open, so `okap.close_all` closes them; it also runs before every attempt.
+- A new option for the Sheet is one line in `sheet.DAILY_OPTIONS`: label, config file, key, type.
+- The final line is `APRUN_SUCCESS` or `APRUN_FAILURE <reason>`.
+
+| ok-ap log line | Used for |
+| --- | --- |
+| `Successfully Executed Task, Exiting Game and App!` | Task done |
+| `TaskExecutor:<task> exception stopped` | Task failed |
+| `waiting for game to start timed out`, `do_start exception` | Game start failed |
+| `以下任务未完成或失败: [...]` | 一键日常 finished but parts did not: counted as a failure |
+| `任务失败标记 \| <part>: <reason>` | Reason, for the Sheet row |
+
+## Adding a game
+
+Make `runner/games/<name>/` with a `cli.py` that has `main(argv)`, and add the name to `GAMES` in `run.py`. Use `runner/games/ap` as the pattern for an ok-script project. Give it its own final-line tag, its own `[name]` table in `settings.toml` and its own Sheet tabs.
 
 ## Where the code came from
 

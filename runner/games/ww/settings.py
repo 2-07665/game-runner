@@ -1,21 +1,17 @@
-"""Load ``settings.toml``: the one local file that describes this machine."""
+"""The ``[ww]`` part of ``settings.toml``: ok-ww and one section per account."""
 
 from __future__ import annotations
 
 import datetime as dt
 import os
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ... import ROOT as PROJECT_ROOT
+from ...core import settings as core
+from ...core.settings import SettingsError, resolve as _resolve
 
 QUALITIES = ("sd", "hd", "uhd")
 SERVERS = ("cn", "global")
-
-
-class SettingsError(RuntimeError):
-    """The settings file is missing or wrong. The message says what to fix."""
 
 
 @dataclass(frozen=True)
@@ -72,40 +68,33 @@ class Settings:
 
 
 def settings_path(explicit: str | os.PathLike | None = None) -> Path:
-    return Path(explicit).expanduser().resolve() if explicit else PROJECT_ROOT / "settings.toml"
+    return core.settings_path(explicit)
 
 
 def load(explicit: str | os.PathLike | None = None) -> Settings:
-    path = settings_path(explicit)
-    if not path.is_file():
-        raise SettingsError(f"Settings file not found: {path}. Run: python run.py ww setup")
-    try:
-        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
-    except tomllib.TOMLDecodeError as exc:
-        raise SettingsError(f"{path} is not valid TOML: {exc}") from exc
-    return parse(data, path)
+    return parse(*core.load_toml(explicit))
 
 
 def parse(data: dict, path: Path) -> Settings:
     root = path.parent
-    okww = str(data.get("okww_path") or "").strip()
+    ww = core.game_table(data, "ww")
+    okww = str(ww.get("okww_path") or "").strip()
     if not okww:
-        raise SettingsError("settings.toml: okww_path is required (the ok-wuthering-waves folder)")
-    sheet = data.get("sheet") or {}
-    key_file = str(sheet.get("service_account_file") or "").strip()
+        raise SettingsError("settings.toml [ww]: okww_path is required (the ok-wuthering-waves folder)")
+    sheet = core.sheet_settings(data, root, ww)
     accounts = {
         name.lower(): _account(name.lower(), raw)
-        for name, raw in (data.get("accounts") or {}).items()
+        for name, raw in (ww.get("accounts") or {}).items()
     }
     if not accounts:
-        raise SettingsError("settings.toml: add at least one [accounts.<name>] section")
+        raise SettingsError("settings.toml: add at least one [ww.accounts.<name>] section")
     return Settings(
         path=path,
         okww_path=_resolve(root, okww),
-        okww_python=_resolve(root, str(data["okww_python"]).strip()) if data.get("okww_python") else None,
-        sheet_id=str(sheet.get("id") or "").strip(),
-        runs_tab=str(sheet.get("runs_tab") or "Runs").strip(),
-        service_account_file=_resolve(root, key_file) if key_file else None,
+        okww_python=_resolve(root, str(ww["okww_python"]).strip()) if ww.get("okww_python") else None,
+        sheet_id=sheet.id,
+        runs_tab=str(ww.get("runs_tab") or "Runs").strip(),
+        service_account_file=sheet.service_account_file,
         accounts=accounts,
     )
 
@@ -119,7 +108,7 @@ def parse_daily_time(text: str) -> dt.time:
 
 
 def _account(name: str, raw: dict) -> Account:
-    where = f"settings.toml [accounts.{name}]"
+    where = f"settings.toml [ww.accounts.{name}]"
     server = str(raw.get("server") or "").strip().lower()
     if server not in SERVERS:
         raise SettingsError(f"{where}: server must be \"cn\" or \"global\"")
@@ -151,8 +140,3 @@ def _account(name: str, raw: dict) -> Account:
         utc_offset=float(raw["utc_offset"]) if raw.get("utc_offset") is not None else None,
         waves=waves,
     )
-
-
-def _resolve(root: Path, value: str) -> Path:
-    path = Path(value).expanduser()
-    return path if path.is_absolute() else (root / path).resolve()

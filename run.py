@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-GAMES = ("ww",)
+GAMES = ("ww", "ap")
 
 
 def main(argv: list[str]) -> int:

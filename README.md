@@ -7,7 +7,10 @@ game-runner does one job per call: decide, run the task, check the result, write
 
 Games so far:
 
-- `ww`: Wuthering Waves, through [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves). The rest of this page is about it.
+- `ww`: Wuthering Waves, through [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves). Most of this page is about it.
+- `ap`: Azur Promilia, through [ok-ap](https://github.com/longer-sausage/ok-ap). See [Azur Promilia](#azur-promilia) below.
+
+All settings for this machine are in one file, `settings.toml`, with a section per game. `settings.example.toml` shows it.
 
 ```
 python run.py ww run daily
@@ -48,7 +51,7 @@ ok-ww itself is started with the Python of its own `.venv`. Set `okww_python` in
    .venv\Scripts\python.exe run.py ww setup
    ```
 
-   It writes `settings.toml`, copies the key file here and creates the empty log files AUTO-MAS asks for.
+   It writes `settings.toml` with the `[sheet]` and `[ww]` sections, copies the key file here and creates the empty log files AUTO-MAS asks for.
 3. Check everything. This only reads; it starts nothing.
 
    ```
@@ -138,6 +141,35 @@ Common reasons:
 - **Anything else.** Run `python run.py ww check`, then the same command with `--dry-run`.
 
 需检查 in the Sheet means the task finished but something looked off. AUTO-MAS counts it as a success.
+
+## Azur Promilia
+
+```
+python run.py ap run daily     ok-ap's 一键日常 (DailyTask)
+python run.py ap run extra     the ok-ap task named by extra_task in settings.toml
+python run.py ap check
+```
+
+ok-ap starts and closes the game itself. game-runner closes a game left over from an earlier attempt first, and closes everything after a failure.
+Add `--dry-run` to see what a run would do, and `--force` to run although the Sheet says skip.
+
+In AUTO-MAS, add a General script per task like the ones above, with these differences: arguments `C:/path/to/game-runner/run.py ap run daily`, log path `logs/ap-daily.log` (`ap-<task>.log`), success text `APRUN_SUCCESS`, error text `APRUN_FAILURE`. There are no accounts, so one AUTO-MAS user is enough and `automas.ini` needs no extra line.
+
+The settings tab (`AP_Config`) uses the same label and value pairs:
+
+| Label | Meaning |
+| --- | --- |
+| 日常任务, 额外任务 | Run this task. Empty means yes. |
+| 日常跳过一次, 额外跳过一次 | Skip the next run. Cleared after use. |
+| 家园每日, 委托每日, 每日收菜 | Which parts 一键日常 runs |
+| 自动孵蛋, 自动买种子, 自动添加种子, 孵化带特殊标志的蛋 | Options of 家园每日 |
+| 选择委托, 使用游戏内自动战斗 | Options of 委托每日 |
+| 删除已读邮件 | Option of 每日收菜 |
+
+The option labels are ok-ap's own names. An option that is missing or empty in the Sheet stays as it is in ok-ap, so list only the ones you want to control from the Sheet. Options are written into ok-ap's config files for the run and put back afterwards.
+
+The results tab (`AP_Runs`) gets one row per run: 时间, 任务, 结果, 用时(分), 说明.
+A daily run fails when ok-ap reports parts as 未完成或失败, so AUTO-MAS tries again.
 
 ## Licence
 

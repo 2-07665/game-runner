@@ -1,13 +1,17 @@
-# Copy to settings.toml and fill in. `python run.py ww setup` can write it for you.
-okww_path = "C:\\path\\to\\ok-wuthering-waves"
-# okww_python = "..."   # only if ok-ww's Python is not <okww_path>\\.venv\\Scripts\\python.exe
+# Copy to settings.toml and fill in. settings.toml is never committed.
+# For Wuthering Waves, `python run.py ww setup` can write the [sheet] and [ww] parts for you.
 
 [sheet]
 id = "the long id from the Google Sheet link"
 service_account_file = "service-account.json"   # key file, placed in this folder
-runs_tab = "Runs"       # one results tab for all accounts
 
-[accounts.cn]
+# ---- Wuthering Waves (ok-ww) ----
+[ww]
+okww_path = "C:\\path\\to\\ok-wuthering-waves"
+# okww_python = "..."   # only if ok-ww's Python is not <okww_path>\\.venv\\Scripts\\python.exe
+runs_tab = "Runs"        # one results tab for all WW accounts
+
+[ww.accounts.cn]
 server = "cn"            # launcher: "cn" or "global"
 region = "China"         # China, America, Europe, Asia ...
 game_exe = "D:\\Games\\Wuthering Waves\\Wuthering Waves Game\\Wuthering Waves.exe"
@@ -16,7 +20,16 @@ config_sheet = "Config" # this account's settings tab
 daily_time = "16:00"     # time of the daily run in AUTO-MAS: local, or UTC with a Z ("21:00Z")
 
 # Optional second stamina source for CN accounts (Kuro BBS login).
-# [accounts.cn.waves]
+# [ww.accounts.cn.waves]
 # role_id = ""
 # token = ""
 # did = ""
+
+# ---- Azur Promilia (ok-ap) ----
+[ap]
+okap_path = "C:\\path\\to\\ok-ap"
+# okap_python = "..."    # only if ok-ap's Python is not <okap_path>\\.venv\\Scripts\\python.exe
+config_tab = "AP_Config"
+runs_tab = "AP_Runs"
+# extra_task = "MyTask"  # class name of the ok-ap task that `run.py ap run extra` starts
+# sheet_id = "..."       # only if this game uses another spreadsheet than [sheet]

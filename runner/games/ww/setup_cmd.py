@@ -63,15 +63,16 @@ def interactive(project_root: Path, ask: Callable[[str], str] = input, say: Call
 def render(okww_path: Path, sheet_id: str, accounts: dict[str, dict]) -> str:
     lines = [
         "# game-runner settings for this machine. Keep this file private.",
-        f"okww_path = {_q(str(okww_path))}",
-        "",
         "[sheet]",
         f"id = {_q(sheet_id)}",
         f"service_account_file = {_q(KEY_FILE_NAME)}",
+        "",
+        "[ww]",
+        f"okww_path = {_q(str(okww_path))}",
         'runs_tab = "Runs"',
     ]
     for name, account in accounts.items():
-        lines += ["", f"[accounts.{name}]"]
+        lines += ["", f"[ww.accounts.{name}]"]
         lines += [f"{key} = {_q(value)}" for key, value in account.items()]
     return "\n".join(lines) + "\n"
 
