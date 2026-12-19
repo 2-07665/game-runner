@@ -94,6 +94,8 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
 
     # 3. The verdict, from what ok-ap itself logged.
     status, problem = judge(outcome)
+    if outcome.kills is not None:
+        notes.append(f"击败首领 {outcome.kills} 次")
     notes.extend(outcome.notes)
     return finish(status, problem)
 

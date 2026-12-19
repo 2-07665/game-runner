@@ -24,12 +24,14 @@ START_FAILED = ("waiting for game to start timed out", "do_start exception")
 INCOMPLETE = re.compile(r"以下任务未完成或失败: ?(?P<which>.*)$")  # DailyTask: sub-tasks that returned False
 FAIL_MARK = re.compile(r"任务失败标记 \| (?P<reason>.*)$")
 UNFINISHED = re.compile(r"(?P<note>以下首领未能完成.*)$")  # our world boss plugin: a note, not a failure
+KILLS = re.compile(r"info_set 已击败首领 (?P<count>\d+)")  # our world boss plugin: running total, the last one counts
 
 
 @dataclass
 class Outcome(okscript.Outcome):
     incomplete: str = ""  # sub-tasks the daily reported as not done
     notes: list[str] = field(default_factory=list)
+    kills: int | None = None  # world boss plugin: bosses defeated in this run
 
 
 def command(python: Path, task: str) -> list[str]:
@@ -55,6 +57,8 @@ def read_line(line: str, outcome: Outcome) -> str | None:
     elif mark := FAIL_MARK.search(text):
         if mark["reason"] not in outcome.notes:
             outcome.notes.append(mark["reason"].strip())
+    elif kills := KILLS.search(text):
+        outcome.kills = int(kills["count"])
     elif unfinished := UNFINISHED.search(text):
         if unfinished["note"] not in outcome.notes:
             outcome.notes.append(unfinished["note"].strip())

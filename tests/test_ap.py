@@ -72,6 +72,12 @@ class LogTests(unittest.TestCase):
         self.assertEqual(parse_config([["每个首领最多击败次数", "1"]], "extra").changes,
                          {"WorldBossTask.json": {"每个首领最多击败次数": 1}})
 
+    def test_world_boss_kill_count_is_the_last_total(self):
+        outcome = read(["WorldBossTask:info_set 已击败首领 1", "WorldBossTask:info_set 已击败首领 56",
+                        "WorldBossTask:info_set 本日剩余挑战次数 0/5"])
+        self.assertEqual(outcome.kills, 56)
+        self.assertEqual(read(["DailyTask:日常完成!"]).kills, None)
+
     def test_command_names_the_task_by_class(self):
         self.assertEqual(okap.command(Path("py"), "DailyTask")[1:], ["main.py", "-t", "DailyTask", "-e"])
 
