@@ -17,7 +17,7 @@ from ...core.progress import Progress
 
 GAME_PROCESSES = ("AzurPromilia.exe", "AzurPromiliaJP.exe")
 TASKS = {"daily": "DailyTask"}  # mode -> ok-ap task class; "extra" comes from settings
-TIMEOUTS = {"daily": 25 * 60, "extra": 25 * 60}  # seconds, whole attempt; the kibo scan has its own limits
+TIMEOUTS = {"daily": 25 * 60}  # seconds, whole attempt; extra has extra_minutes in settings, kibo its own limits
 
 # Log lines we react to. They are listed in MAINTAINING.md.
 START_FAILED = ("waiting for game to start timed out", "do_start exception")

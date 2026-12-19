@@ -13,7 +13,8 @@ from ...core.overlay import ConfigOverlay
 from ...core.process import save_screenshot
 from ...core.runlog import RunLog
 from ...core.sheet import SheetStore
-from . import kibo, okap, sheet as sheet_mod
+from ... import ROOT
+from . import kibo, okap, plugins, sheet as sheet_mod
 from .settings import Settings
 
 TASK_NAMES = {"daily": "日常", "extra": "锄大地", "kibo": "奇波巡游"}
@@ -73,16 +74,19 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
     if not (settings.okap_path / "main.py").is_file() or not settings.okap_python.is_file():
         return finish("failure", "ok-ap or its Python was not found; check okap_path in settings.toml")
     changes = ConfigOverlay(configs, backup_dir, config.changes)
+    for name in plugins.sync(ROOT / "plugins", settings.okap_path, dry_run):
+        say(f"{'would copy' if dry_run else 'copied'} our plugin {name} into ok-ap's ok_import")
+    timeout = settings.extra_minutes * 60 if mode == "extra" else okap.TIMEOUTS[mode]
     if dry_run:
         for line in changes.preview() or ["no config changes"]:
             say(f"overlay: {line}")
         say(f"ok-ap command (in {settings.okap_path}): " + " ".join(okap.command(settings.okap_python, task)))
-        say(f"time limit: {okap.TIMEOUTS[mode] // 60} minutes")
+        say(f"time limit: {timeout // 60} minutes")
         return log.finish(True, "dry run, nothing was started or written")
     shot = settings.root / "screenshots" / f"ap-{mode}-{started.strftime('%Y%m%d-%H%M%S')}.png"
     with changes:
         outcome = okap.run_task(
-            settings.okap_path, settings.okap_python, task, okap.TIMEOUTS[mode], say,
+            settings.okap_path, settings.okap_python, task, timeout, say,
             settings.log_dir / f"ap-{mode}.console.log",
             on_failure=lambda: say(f"screenshot saved: {shot}") if save_screenshot(shot) else None,
         )
