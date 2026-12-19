@@ -14,20 +14,27 @@ The tests use no network, no game and no real Sheet.
 
 | File | Job |
 | --- | --- |
-| `wwrun.py` | Entry point for AUTO-MAS |
-| `ww_runner/cli.py` | Commands: `run`, `stamina`, `check`, `setup` |
-| `ww_runner/run.py` | One run from start to final line |
-| `ww_runner/stamina.py` | Stamina prediction and the burn decision |
-| `ww_runner/weekly.py` | Game-week boundaries, `state/weekly.json` |
-| `ww_runner/launcher.py` | The game launcher's API: cached login, roles, stamina |
-| `ww_runner/status.py` | Stamina and daily points: launcher API first, Kuro BBS second |
-| `ww_runner/sheet.py` | Sheet labels, settings parsing, result rows |
-| `ww_runner/overlay.py` | Writes our keys into ok-ww `configs/*.json`, restores them after |
-| `ww_runner/okww.py` | Starts the game and ok-ww, follows the ok-ww log, kills on failure |
-| `ww_runner/gamewin.py` | Finds the game window and the 网络异常 box, presses 重试 (Win32 only, no OCR) |
-| `ww_runner/progress.py` | Progress lines while the game is alive and using CPU |
-| `ww_runner/runlog.py` | Our log and the final-line contract |
-| `ww_runner/checks.py`, `setup_cmd.py`, `settings.py` | `check`, `setup`, `settings.toml` |
+| `run.py` | Entry point: `python run.py <game> <command>` |
+| `wwrun.py` | Old entry point for AUTO-MAS, same as `run.py ww` |
+| `runner/core/runlog.py` | The log and the final-line contract; each game has its own tag |
+| `runner/core/sheet.py` | Sheet tabs of label and value pairs, result rows |
+| `runner/core/overlay.py` | Writes keys into a script's `configs/*.json`, restores them after |
+| `runner/core/process.py` | Follows a script's log files, stops programs, takes the failure screenshot |
+| `runner/core/progress.py` | Progress lines while the game is alive and using CPU |
+| `runner/core/automas.py` | Reads the account AUTO-MAS left in `automas.ini` |
+| `runner/games/ww/cli.py` | Commands: `run`, `stamina`, `check`, `setup` |
+| `runner/games/ww/run.py` | One run from start to final line |
+| `runner/games/ww/stamina.py` | Stamina prediction and the burn decision |
+| `runner/games/ww/weekly.py` | Game-week boundaries, `state/weekly.json` |
+| `runner/games/ww/launcher.py` | The game launcher's API: cached login, roles, stamina |
+| `runner/games/ww/status.py` | Stamina and daily points: launcher API first, Kuro BBS second |
+| `runner/games/ww/sheet.py` | The WW Sheet labels and the Runs header |
+| `runner/games/ww/overlay.py` | Which ok-ww config keys each task sets |
+| `runner/games/ww/okww.py` | Starts the game and ok-ww, reads the ok-ww log, kills on failure |
+| `runner/games/ww/gamewin.py` | Finds the game window and the 网络异常 box, presses 重试 (Win32 only, no OCR) |
+| `runner/games/ww/checks.py`, `setup_cmd.py`, `settings.py` | `check`, `setup`, `settings.toml` |
+
+`runner/core` knows nothing about any game. A game folder may import from `core`, never from another game.
 
 ## Contracts that must not break
 
@@ -37,7 +44,7 @@ The tests use no network, no game and no real Sheet.
 - No secret is printed: no token, key, role id or oauth code.
 - ww-runner imports nothing from ok-ww or ok-script. It only runs ok-script's own command, `python -m ok run_task <Task> -e -c wwrunner_okww_config:config`, with the Python of ok-ww's `.venv`, and reads the log.
 - ww-runner's packages live in its own `.venv`, never in ok-ww's. ok-ww's `.venv` is synced exactly on every update, which removes anything ok-ww does not ask for.
-- `ww_runner/okww_hook/wwrunner_okww_config.py` is the one file that runs inside ok-ww. It takes ok-ww's `config.py` and removes the `WGC_HDR` capture method.
+- `runner/games/ww/okww_hook/wwrunner_okww_config.py` is the one file that runs inside ok-ww. It takes ok-ww's `config.py` and removes the `WGC_HDR` capture method.
 - Success is decided by ok-ww's log. The stamina API can be 5 minutes or more behind the game, so it is only used before a run.
 
 ## ok-ww log lines we depend on
@@ -90,5 +97,5 @@ ok-ww handles the game's update prompt (游戏即将重启) itself and starts th
 ## Where the code came from
 
 - The stamina, weekly and Sheet logic was ported from ok-ww-automator (GPL-3.0).
-- `ww_runner/launcher.py` was written for ww-runner. What it knows about the launcher API comes from the ww-api project, by the same author.
+- `runner/games/ww/launcher.py` was written for ww-runner. What it knows about the launcher API comes from the ww-api project, by the same author.
 - ww-runner itself is GPL-3.0.

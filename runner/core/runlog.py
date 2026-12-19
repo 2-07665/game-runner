@@ -1,8 +1,9 @@
 """The log file AUTO-MAS tails, and the one final line it judges the run by.
 
 Contract: every run ends with exactly one line that contains either
-``WWRUN_SUCCESS`` or ``WWRUN_FAILURE <reason>``. No other line contains those
+``<TAG>_SUCCESS`` or ``<TAG>_FAILURE <reason>``. No other line contains those
 words. AUTO-MAS is set to match them as its success and error keywords.
+Each game has its own tag, such as ``WWRUN``.
 """
 
 from __future__ import annotations
@@ -12,16 +13,16 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-SUCCESS = "WWRUN_SUCCESS"
-FAILURE = "WWRUN_FAILURE"
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S.%f"  # 26 characters; set the same in AUTO-MAS
 MAX_BYTES = 2_000_000
 
 
 class RunLog:
-    def __init__(self, path: Path | None, *, echo: bool = True,
+    def __init__(self, path: Path | None, tag: str, *, echo: bool = True,
                  clock: Callable[[], dt.datetime] = dt.datetime.now) -> None:
         self.path = path
+        self.tag = tag
+        self.success, self.failure = f"{tag}_SUCCESS", f"{tag}_FAILURE"
         self.echo = echo
         self.clock = clock
         self.finished = False
@@ -32,16 +33,19 @@ class RunLog:
 
     def line(self, text: str) -> None:
         """Write one ordinary line. It can never look like a final line."""
-        self._write(" ".join(str(text).split()).replace("WWRUN_", "WWRUN-"))
+        self._write(self._plain(text))
 
     def finish(self, ok: bool, reason: str = "") -> int:
         """Write the final line once and return the process exit code."""
         if self.finished:
             raise RuntimeError("the final line was already written")
         self.finished = True
-        reason = " ".join(str(reason).split()).replace("WWRUN_", "WWRUN-")
-        self._write(f"{SUCCESS} {reason}".rstrip() if ok else f"{FAILURE} {reason or 'unknown error'}")
+        reason = self._plain(reason)
+        self._write(f"{self.success} {reason}".rstrip() if ok else f"{self.failure} {reason or 'unknown error'}")
         return 0 if ok else 1
+
+    def _plain(self, text: object) -> str:
+        return " ".join(str(text).split()).replace(f"{self.tag}_", f"{self.tag}-")
 
     def _write(self, text: str) -> None:
         entry = f"{self.clock().strftime(TIME_FORMAT)} {text}"

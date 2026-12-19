@@ -1,13 +1,10 @@
-"""Entry point for AUTO-MAS: ``python.exe wwrun.py run daily``.
+"""Old entry point, kept so existing AUTO-MAS scripts go on working.
 
-Works from any working directory, without installing the package.
+``python wwrun.py run daily`` is the same as ``python run.py ww run daily``.
 """
 
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run import main
 
-from ww_runner.cli import main  # noqa: E402
-
-raise SystemExit(main())
+raise SystemExit(main(["ww", *sys.argv[1:]]))

@@ -1,8 +1,8 @@
-"""Google Sheet: read an account's Config tab, clear skip-once flags, add result rows.
+"""Google Sheet: read a tab of label/value pairs, set one value, add result rows.
 
-The Config tab is a grid of label/value pairs in adjacent columns (A/B, C/D,
-...). Labels are the Chinese names below. Missing labels use the defaults.
-All results go to one tab, newest row on top, under the header ``RUNS_HEADER``.
+A settings tab is a grid of label/value pairs in adjacent columns (A/B, C/D,
+...). Each game says which labels it reads. Result rows go to a tab with the
+newest row on top, under a header row.
 """
 
 from __future__ import annotations
@@ -18,44 +18,6 @@ FALSE_VALUES = {"false", "0", "no", "n", "否", "off"}
 
 class SheetError(RuntimeError):
     """The Sheet could not be opened, read, parsed or written."""
-
-
-@dataclass
-class SheetConfig:
-    run_daily: bool = True
-    skip_daily_once: bool = False
-    run_stamina: bool = True
-    skip_stamina_once: bool = False
-    which_to_farm: str = "无音区"
-    tacet_serial: int = 1
-    forgery_serial: int = 1
-    simulation_material: str = "贝币"
-    run_nightmare: bool = False
-    farm_tacet_discord_nest: bool = True
-    farm_nightmare_purification: bool = True
-
-
-# Sheet label -> SheetConfig field. The field's default decides the value type.
-LABELS = {
-    "日常任务": "run_daily",
-    "日常跳过一次": "skip_daily_once",
-    "体力任务": "run_stamina",
-    "体力跳过一次": "skip_stamina_once",
-    "刷什么": "which_to_farm",
-    "无音区序号": "tacet_serial",
-    "凝素领域序号": "forgery_serial",
-    "模拟领域设置": "simulation_material",
-    "刷声骸": "run_nightmare",
-    "残象聚落": "farm_tacet_discord_nest",
-    "梦魇祓除": "farm_nightmare_purification",
-}
-# Known labels that are notes for the reader. Unknown labels are never an error either.
-IGNORED_LABELS = {
-    "无音区设置", "无音区套装1", "无音区套装2",
-    "凝素领域设置", "凝素领域武器类型", "凝素领域版本",
-}
-SKIP_ONCE_LABELS = {"daily": "日常跳过一次", "stamina": "体力跳过一次"}
-RUNS_HEADER = ["时间", "账号", "任务", "结果", "用时(分)", "体力", "后备", "日常点数", "说明"]
 
 
 @dataclass(frozen=True)
@@ -88,11 +50,11 @@ def parse_cells(rows: list[list[Any]]) -> dict[str, Cell]:
     return cells
 
 
-def parse_config(rows: list[list[Any]]) -> SheetConfig:
+def parse_labels(rows: list[list[Any]], labels: dict[str, str], config: Any) -> Any:
+    """Fill a dataclass from the tab. ``labels`` maps a Sheet label to a field; the field's default decides the type."""
     cells = parse_cells(rows)
-    config = SheetConfig()
-    kinds = {f.name: type(getattr(config, f.name)) for f in fields(SheetConfig)}
-    for label, name in LABELS.items():
+    kinds = {f.name: type(getattr(config, f.name)) for f in fields(config)}
+    for label, name in labels.items():
         raw = cells[label].value if label in cells else ""
         if raw == "":
             continue
@@ -107,10 +69,6 @@ def parse_config(rows: list[list[Any]]) -> SheetConfig:
             raise SheetError(f"Config 表 {label} 的值无效: {raw!r}") from None
         setattr(config, name, value)
     return config
-
-
-def unknown_labels(rows: list[list[Any]]) -> list[str]:
-    return sorted(set(parse_cells(rows)) - set(LABELS) - IGNORED_LABELS)
 
 
 def parse_bool(raw: str) -> bool:
@@ -158,21 +116,18 @@ class SheetStore:
     def rows(self, tab: str) -> list[list[Any]]:
         return self._tab(tab).get_all_values()
 
-    def read_config(self, tab: str) -> SheetConfig:
-        return parse_config(self.rows(tab))
-
-    def clear_skip_once(self, tab: str, mode: str) -> None:
-        label = SKIP_ONCE_LABELS[mode]
+    def set_value(self, tab: str, label: str, value: str) -> None:
+        """Write the cell on the right of a label, e.g. to clear a skip-once switch."""
         cells = parse_cells(self.rows(tab))
         if label not in cells:
             raise SheetError(f"Config 表没有标签: {label}")
-        self._tab(tab).update([["FALSE"]], cells[label].a1, value_input_option="USER_ENTERED")
+        self._tab(tab).update([[value]], cells[label].a1, value_input_option="USER_ENTERED")
 
-    def add_run(self, tab: str, values: list[Any]) -> None:
+    def add_row(self, tab: str, values: list[Any], header: list[str]) -> None:
         """Put a result row on top, under the header. An empty tab gets the header first."""
         sheet = self._tab(tab)
         if not any(cell for row in sheet.get_all_values() for cell in row):
-            sheet.update([RUNS_HEADER], "A1", value_input_option="USER_ENTERED")
+            sheet.update([header], "A1", value_input_option="USER_ENTERED")
         sheet.insert_row(protect_row(values), index=2, value_input_option="USER_ENTERED")
 
     def _tab(self, tab: str) -> Any:

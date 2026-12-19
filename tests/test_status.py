@@ -2,9 +2,9 @@ import json
 import unittest
 from pathlib import Path
 
-from ww_runner import launcher
-from ww_runner.settings import Account, WavesCredentials
-from ww_runner.status import Status, StatusError, parse_waves, read_launcher, read_status, read_waves
+from runner.games.ww import launcher
+from runner.games.ww.settings import Account, WavesCredentials
+from runner.games.ww.status import Status, StatusError, parse_waves, read_launcher, read_status, read_waves
 
 FIXTURES = Path(__file__).parent / "fixtures"
 APPDATA = str(FIXTURES / "appdata")  # made-up launcher caches

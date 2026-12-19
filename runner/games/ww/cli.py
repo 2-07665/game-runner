@@ -6,8 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import checks, run as run_mod, settings as settings_mod, setup_cmd
-from .runlog import RunLog
+from ...core.automas import ACCOUNT_FILE, take_account
+from ...core.runlog import RunLog
+from . import TAG, checks, run as run_mod, settings as settings_mod, setup_cmd
 from .settings import Settings, SettingsError
 from .status import read_status
 
@@ -25,7 +26,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ww_runner", description="Run ok-ww tasks for AUTO-MAS.")
+    parser = argparse.ArgumentParser(prog="run.py ww", description="Run ok-ww tasks for AUTO-MAS.")
     parser.add_argument("--settings", help="path to settings.toml (default: next to this project)")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -49,30 +50,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-ACCOUNT_FILE = "automas.ini"
-ACCOUNT_FILE_TEXT = (
-    "; AUTO-MAS asks every General script for a \"config file\". Point its ConfigPath at this file.\n"
-    "; One script can serve several accounts: give each AUTO-MAS user a copy of this file with one\n"
-    "; more line, for example:  account = cn\n"
-    "; AUTO-MAS copies that file here before the user's run. ww-runner reads the line and removes it.\n"
-)
-
-
-def take_account(path: Path, keep: bool = False) -> str | None:
-    """The account name AUTO-MAS left in the file. The line is removed, so it cannot be used twice."""
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except OSError:
-        return None
-    for line in text.splitlines():
-        key, sep, value = line.partition("=")
-        if sep and key.strip().lower() == "account" and value.strip():
-            if not keep:
-                path.write_text(ACCOUNT_FILE_TEXT, encoding="utf-8", newline="\n")
-            return value.strip()
-    return None
-
-
 def cmd_run(args: argparse.Namespace) -> int:
     settings = settings_mod.load(args.settings)
     if args.account:
@@ -87,9 +64,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         except SettingsError as exc:
             if args.dry_run:
                 raise
-            return RunLog(settings.log_dir / f"{name}.log").finish(False, str(exc))
+            return RunLog(settings.log_dir / f"{name}.log", TAG).finish(False, str(exc))
     path = None if args.dry_run else settings.log_dir / f"{name}.log"
-    log = RunLog(path)
+    log = RunLog(path, TAG)
     try:
         return run_mod.run(settings, account, args.mode, log, dry_run=args.dry_run, force=args.force)
     except BaseException as exc:  # the final line must be written whatever happens

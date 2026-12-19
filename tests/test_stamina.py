@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 
-from ww_runner.stamina import burn_unit, decide_burn, minutes_until, overflow, predict
+from runner.games.ww.stamina import burn_unit, decide_burn, minutes_until, overflow, predict
 
 
 class PredictTests(unittest.TestCase):
@@ -89,7 +89,7 @@ class MinutesUntilTests(unittest.TestCase):
         self.assertEqual(minutes_until(dt.time(14, 30), now), 24 * 60)  # "now" means tomorrow
 
     def test_utc_time_keeps_its_moment_through_daylight_saving(self):
-        from ww_runner.settings import parse_daily_time
+        from runner.games.ww.settings import parse_daily_time
         daily = parse_daily_time("11:00Z")
         winter = dt.datetime(2026, 12, 18, 8, 0, tzinfo=dt.timezone(dt.timedelta(hours=-5)))
         summer = dt.datetime(2027, 6, 18, 9, 0, tzinfo=dt.timezone(dt.timedelta(hours=-4)))

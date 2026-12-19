@@ -13,7 +13,6 @@ import subprocess
 from dataclasses import dataclass
 from typing import Callable
 
-GAME_CLIENT = "Client-Win64-Shipping.exe"
 NOT_RESPONDING = ("not responding", "未响应", "没有响应")
 
 
@@ -24,8 +23,8 @@ class Sample:
     responding: bool = True
 
 
-def sample_game(image: str = GAME_CLIENT) -> Sample:
-    """CPU time and status of the game client, from Windows ``tasklist``."""
+def sample_process(image: str) -> Sample:
+    """CPU time and status of a program such as the game client, from Windows ``tasklist``."""
     try:
         output = subprocess.run(
             ["tasklist", "/V", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {image}"],
@@ -36,7 +35,7 @@ def sample_game(image: str = GAME_CLIENT) -> Sample:
     return parse_tasklist(output, image)
 
 
-def parse_tasklist(output: str, image: str = GAME_CLIENT) -> Sample:
+def parse_tasklist(output: str, image: str) -> Sample:
     cpu, responding, alive = 0, True, False
     for row in csv.reader(io.StringIO(output)):
         if len(row) < 8 or row[0].lower() != image.lower():
@@ -50,8 +49,8 @@ def parse_tasklist(output: str, image: str = GAME_CLIENT) -> Sample:
 
 
 class Progress:
-    def __init__(self, sample: Callable[[], Sample] = sample_game, interval: float = 60) -> None:
-        self.sample = sample
+    def __init__(self, image: str = "", sample: Callable[[], Sample] | None = None, interval: float = 60) -> None:
+        self.sample = sample or (lambda: sample_process(image))
         self.interval = interval
         self.next_check = 0.0
         self.last_cpu: int | None = None

@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from ww_runner.sheet import RUNS_HEADER, SheetError, SheetStore, parse_cells, parse_config, protect_row, unknown_labels
+from runner.games.ww.sheet import RUNS_HEADER, SheetError, SheetStore, parse_cells, parse_config, protect_row, unknown_labels
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

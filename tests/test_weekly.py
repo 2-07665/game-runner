@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ww_runner.weekly import WeeklyState, server_timezone, week_start
+from runner.games.ww.weekly import WeeklyState, server_timezone, week_start
 
 UTC = dt.timezone.utc
 

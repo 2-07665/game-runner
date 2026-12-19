@@ -5,11 +5,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ww_runner import okww
-from ww_runner.overlay import ConfigOverlay, changes_for
-from ww_runner.progress import Progress, Sample, parse_tasklist
-from ww_runner.runlog import FAILURE, SUCCESS, RunLog
-from ww_runner.sheet import SheetConfig
+from runner.games.ww import okww
+from runner.games.ww.overlay import ConfigOverlay, changes_for
+from runner.core.progress import Progress, Sample, parse_tasklist
+from runner.core.runlog import RunLog
+
+SUCCESS, FAILURE = "WWRUN_SUCCESS", "WWRUN_FAILURE"
+IMAGE = "Client-Win64-Shipping.exe"
+from runner.games.ww.sheet import SheetConfig
 
 
 class FinalLineTests(unittest.TestCase):
@@ -17,7 +20,7 @@ class FinalLineTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.path = Path(self.folder.name) / "logs" / "cn-daily.log"
-        self.log = RunLog(self.path, echo=False, clock=lambda: dt.datetime(2026, 12, 7, 16, 0, 5, 123456))
+        self.log = RunLog(self.path, "WWRUN", echo=False, clock=lambda: dt.datetime(2026, 12, 7, 16, 0, 5, 123456))
 
     def lines(self):
         return self.path.read_text(encoding="utf-8").splitlines()
@@ -117,7 +120,7 @@ class OkwwLogTests(unittest.TestCase):
 
     def test_verdict_comes_from_the_ok_ww_log(self):
         """Lines from a real run."""
-        from ww_runner.run import judge
+        from runner.games.ww.run import judge
         stamp = "2026-12-07 15:27:07,066 INFO TaskExecutor "
         outcome, _ = self.read(
             stamp + "TacetTask:info_set current_stamina 218", stamp + "TacetTask:info_set back_up_stamina 24",
@@ -137,7 +140,7 @@ class OkwwLogTests(unittest.TestCase):
 
     def test_stamina_trail_ends_with_what_was_left(self):
         """Lines from the 2026-12-11 runs: ok-ww reads before each spend, then says what is left."""
-        from ww_runner.run import stamina_trail
+        from runner.games.ww.run import stamina_trail
         stamp = "2026-12-11 18:04:07,135 INFO TaskExecutor "
         outcome, _ = self.read(
             stamp + "TacetTask:info_set current_stamina 79", stamp + "TacetTask:info_set back_up_stamina 8",
@@ -155,10 +158,10 @@ class OkwwLogTests(unittest.TestCase):
         self.assertEqual(stamina_trail(outcome.stamina_seen), "239→119→59")
 
     def test_sheet_row(self):
-        from ww_runner.run import Report
-        from ww_runner.settings import Account
-        from ww_runner.sheet import RUNS_HEADER
-        from ww_runner.status import Status
+        from runner.games.ww.run import Report
+        from runner.games.ww.settings import Account
+        from runner.games.ww.sheet import RUNS_HEADER
+        from runner.games.ww.status import Status
         started = dt.datetime(2026, 12, 7, 16, 0, 5)
         report = Report("stamina", started, status="needs review", start=Status(180, 24, 100, "China", "launcher", None),
                         decision="体力将溢出", error="NightmareNestTask Failed")
@@ -170,8 +173,8 @@ class OkwwLogTests(unittest.TestCase):
         self.assertEqual(empty, ["2026-12-07 16:00:05", "us", "周常", "失败", 0.0, "", "", "", ""])
 
     def test_daily_is_skipped_only_when_the_api_shows_full_points(self):
-        from ww_runner.run import daily_already_done
-        from ww_runner.status import Status
+        from runner.games.ww.run import daily_already_done
+        from runner.games.ww.status import Status
         def status(points):
             return Status(100, 0, points, "China", "launcher", dt.datetime(2026, 12, 7))
         self.assertTrue(daily_already_done("daily", status(100)))
@@ -238,7 +241,7 @@ class OkwwLogTests(unittest.TestCase):
             self.assertEqual(list(follower.new_lines()), ["today"])
 
     def test_commands(self):
-        from ww_runner.settings import Account
+        from runner.games.ww.settings import Account
         account = Account(name="us", server="global", game_exe=Path("D:/G/Wuthering Waves.exe"), quality="uhd")
         self.assertEqual(okww.device_changes(account), {"devices.json": {"pc_full_path": str(
             Path("D:/G/Client/Binaries/Win64/Client-Win64-Shipping.exe"))}})
@@ -273,14 +276,14 @@ class GameStartTests(unittest.TestCase):
 
     def window(self, width, height, exe="Client/Binaries/Win64/Client-Win64-Shipping.exe", install=None, hwnd=7,
                cls="UnrealWindow"):
-        from ww_runner.gamewin import Window
+        from runner.games.ww.gamewin import Window
         return Window(hwnd, str((install or self.INSTALL) / exe), cls, "", width, height)
 
     def box(self, **kwargs):
         return self.window(1125, 532, **kwargs)
 
     def test_finds_the_box_and_the_retry_button(self):
-        from ww_runner.gamewin import find_game_window, find_retry_box, retry_point
+        from runner.games.ww.gamewin import find_game_window, find_retry_box, retry_point
         box = self.box(exe="Wuthering Waves.exe")
         self.assertEqual(find_retry_box([box], self.SCREEN, self.INSTALL), box)
         self.assertIsNone(find_game_window([box], self.SCREEN, self.INSTALL))
@@ -289,7 +292,7 @@ class GameStartTests(unittest.TestCase):
         self.assertEqual((x, y), (799, 388))
 
     def test_never_takes_another_window_for_the_box(self):
-        from ww_runner.gamewin import find_game_window, find_retry_box
+        from runner.games.ww.gamewin import find_game_window, find_retry_box
         other_install = self.box(install=Path("D:/Games/WW_US/Wuthering Waves Game"))
         not_boxes = [other_install, self.window(2560, 1600), self.window(1920, 1080), self.window(1280, 720),
                      self.window(1280, 800), self.window(600, 600), self.window(200, 95)]
@@ -301,7 +304,7 @@ class GameStartTests(unittest.TestCase):
                                            self.SCREEN, self.INSTALL))
 
     def watcher(self, screens, clicks):
-        from ww_runner.gamewin import StartWatcher
+        from runner.games.ww.gamewin import StartWatcher
         frames = iter(screens)
         return StartWatcher(self.INSTALL, list_windows=lambda: (next(frames), self.SCREEN),
                             click=lambda box, point, attempt: clicks.append(point) or f"way {attempt}", wait=8, settle=5, limit=3)
@@ -316,7 +319,7 @@ class GameStartTests(unittest.TestCase):
         self.assertIn("clicked 重试", states[3][1])
 
     def test_clicks_a_black_screen_that_stays_after_retry(self):
-        from ww_runner.gamewin import StartWatcher
+        from runner.games.ww.gamewin import StartWatcher
         black = self.window(2582, 1622, hwnd=7, cls="KuroProtocolBgWin")
         game = self.window(2560, 1600, hwnd=9)
         screens = iter([[black], [black], [self.box()], [self.box()], [self.box()]] + [[black]] * 7 + [[game], [game], [game]])
@@ -331,7 +334,7 @@ class GameStartTests(unittest.TestCase):
         self.assertIn("black screen", states[10][1])
 
     def test_gives_up_on_a_black_screen_after_three_clicks(self):
-        from ww_runner.gamewin import StartWatcher
+        from runner.games.ww.gamewin import StartWatcher
         black = self.window(2582, 1622, hwnd=7, cls="KuroProtocolBgWin")
         screens = iter([[self.box()]] * 3 + [[black]] * 40)
         clicked = []
@@ -352,7 +355,7 @@ class GameStartTests(unittest.TestCase):
         self.assertEqual(states.index("failed"), 8)  # 3 clicks 8 s apart, then one more wait
 
     def test_start_game_reports_the_reason(self):
-        from ww_runner.settings import Account
+        from runner.games.ww.settings import Account
         account = Account(name="cn", server="cn", game_exe=self.INSTALL / "Wuthering Waves.exe")
         clock = iter(range(0, 10_000, 2))
         lines = []
@@ -366,7 +369,7 @@ class GameStartTests(unittest.TestCase):
         self.assertEqual(sum("clicked 重试" in line for line in lines), 9)
 
     def test_start_game_relaunches_past_a_box_that_stays(self):
-        from ww_runner.settings import Account
+        from runner.games.ww.settings import Account
         account = Account(name="cn", server="cn", game_exe=self.INSTALL / "Wuthering Waves.exe")
         clock = iter(range(0, 10_000, 2))
         game = self.window(2560, 1600, hwnd=9)
@@ -379,7 +382,7 @@ class GameStartTests(unittest.TestCase):
         self.assertTrue(any("launch 2 of 3" in line for line in lines))
 
     def test_each_try_presses_the_button_another_way(self):
-        from ww_runner.gamewin import Child, child_at, click_method
+        from runner.games.ww.gamewin import Child, child_at, click_method
         panel = Child(1, "Static", 0, 0, 0, 752, 356)
         retry = Child(2, "Button", 1002, 430, 230, 640, 290)  # a guess at the real button; the log will tell
         leave = Child(3, "Button", 1001, 110, 230, 320, 290)
@@ -409,17 +412,17 @@ class ProgressTests(unittest.TestCase):
     def test_parse_tasklist(self):
         output = ('"Client-Win64-Shipping.exe","4321","Console","1","5,123,456 K","Running","PC\\me","0:12:34","鸣潮"\n'
                   '"INFO: No tasks are running which match the specified criteria."\n')
-        self.assertEqual(parse_tasklist(output), Sample(True, 754, True))
+        self.assertEqual(parse_tasklist(output, IMAGE), Sample(True, 754, True))
         frozen = output.replace("Running", "Not Responding")
-        self.assertFalse(parse_tasklist(frozen).responding)
-        self.assertFalse(parse_tasklist("INFO: No tasks").alive)
+        self.assertFalse(parse_tasklist(frozen, IMAGE).responding)
+        self.assertFalse(parse_tasklist("INFO: No tasks", IMAGE).alive)
 
 
 class AccountFileTests(unittest.TestCase):
     def test_account_is_read_once_and_then_removed(self):
         import tempfile
         from pathlib import Path
-        from ww_runner import cli
+        from runner.core import automas as cli
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "automas.ini"
             path.write_text(cli.ACCOUNT_FILE_TEXT + "account = US\n", encoding="utf-8")
@@ -430,7 +433,7 @@ class AccountFileTests(unittest.TestCase):
             self.assertIsNone(cli.take_account(Path(folder) / "missing.ini"))
 
     def test_setup_creates_the_log_files_auto_mas_asks_for(self):
-        from ww_runner.setup_cmd import LOG_FILES, create_log_files
+        from runner.games.ww.setup_cmd import LOG_FILES, create_log_files
         with tempfile.TemporaryDirectory() as folder:
             logs = Path(folder) / "logs"
             self.assertEqual(create_log_files(logs), list(LOG_FILES))

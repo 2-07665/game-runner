@@ -8,7 +8,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+from ... import ROOT as PROJECT_ROOT
+
 QUALITIES = ("sd", "hd", "uhd")
 SERVERS = ("cn", "global")
 

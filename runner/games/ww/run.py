@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import okww, overlay as overlay_mod, sheet as sheet_mod, stamina as stamina_mod
-from .runlog import RunLog
+from ...core.runlog import RunLog
 from .settings import Account, Settings
 from .status import Status, read_status
 from .weekly import WeeklyState, server_timezone
