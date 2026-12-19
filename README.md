@@ -93,7 +93,7 @@ If the line is missing, the run fails at once and says so.
 ## The Sheet
 
 One spreadsheet. Each account has its own settings tab (`config_sheet` in `settings.toml`).
-All accounts share one results tab, named `Runs`. Create these tabs yourself; game-runner does not create tabs.
+All accounts share one results tab, `WW_Runs` unless `runs_tab` says otherwise. Create these tabs yourself; game-runner does not create tabs.
 
 A settings tab holds label and value pairs, side by side:
 

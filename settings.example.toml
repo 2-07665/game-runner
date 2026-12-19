@@ -9,14 +9,14 @@ service_account_file = "service-account.json"   # key file, placed in this folde
 [ww]
 okww_path = "C:\\path\\to\\ok-wuthering-waves"
 # okww_python = "..."   # only if ok-ww's Python is not <okww_path>\\.venv\\Scripts\\python.exe
-runs_tab = "Runs"        # one results tab for all WW accounts
+runs_tab = "WW_Runs"       # one results tab for all WW accounts
 
 [ww.accounts.cn]
 server = "cn"            # launcher: "cn" or "global"
 region = "China"         # China, America, Europe, Asia ...
 game_exe = "D:\\Games\\Wuthering Waves\\Wuthering Waves Game\\Wuthering Waves.exe"
 quality = "hd"           # sd, hd or uhd
-config_sheet = "Config" # this account's settings tab
+config_sheet = "WW_CN_Config" # this account's settings tab
 daily_time = "16:00"     # time of the daily run in AUTO-MAS: local, or UTC with a Z ("21:00Z")
 
 # Optional second stamina source for CN accounts (Kuro BBS login).

@@ -31,7 +31,7 @@ class Account:
     cuid: str = ""  # only needed when several launcher logins are cached
     game_exe: Path | None = None
     quality: str = "hd"
-    config_sheet: str = "Config"
+    config_sheet: str = "WW_Config"
     daily_time: dt.time | None = None  # time of the daily run: local, or UTC when it has a timezone
     utc_offset: float | None = None  # server timezone override for weekly resets
     waves: WavesCredentials | None = None
@@ -43,7 +43,7 @@ class Settings:
     okww_path: Path
     okww_python: Path | None = None  # default: the python.exe of ok-ww's own .venv
     sheet_id: str = ""
-    runs_tab: str = "Runs"  # one results tab for all accounts and tasks
+    runs_tab: str = "WW_Runs"  # one results tab for all accounts and tasks
     service_account_file: Path | None = None
     accounts: dict[str, Account] = field(default_factory=dict)
 
@@ -93,7 +93,7 @@ def parse(data: dict, path: Path) -> Settings:
         okww_path=_resolve(root, okww),
         okww_python=_resolve(root, str(ww["okww_python"]).strip()) if ww.get("okww_python") else None,
         sheet_id=sheet.id,
-        runs_tab=str(ww.get("runs_tab") or "Runs").strip(),
+        runs_tab=str(ww.get("runs_tab") or "WW_Runs").strip(),
         service_account_file=sheet.service_account_file,
         accounts=accounts,
     )
@@ -135,7 +135,7 @@ def _account(name: str, raw: dict) -> Account:
         cuid=str(raw.get("cuid") or "").strip(),
         game_exe=Path(game_exe) if game_exe else None,
         quality=quality,
-        config_sheet=str(raw.get("config_sheet") or "Config"),
+        config_sheet=str(raw.get("config_sheet") or "WW_Config"),
         daily_time=daily_time,
         utc_offset=float(raw["utc_offset"]) if raw.get("utc_offset") is not None else None,
         waves=waves,
