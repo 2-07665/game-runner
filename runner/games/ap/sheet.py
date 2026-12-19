@@ -32,6 +32,8 @@ DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
     "删除已读邮件": ("ClaimDailyTask.json", "删除已读邮件", bool),
 }
 OPTIONS = {"daily": DAILY_OPTIONS, "extra": {}, "kibo": {}}
+# Labels that only help the person fill the tab in, e.g. the category that narrows the 选择委托 dropdown.
+HELPER_LABELS = {"委托类别"}
 RUNS_HEADER = ["时间", "任务", "结果", "用时(分)", "说明"]
 
 
@@ -64,4 +66,5 @@ def parse_config(rows: list[list[Any]], mode: str) -> SheetConfig:
 
 
 def known_labels() -> set[str]:
-    return {label for pair in SWITCHES.values() for label in pair} | {label for o in OPTIONS.values() for label in o}
+    return ({label for pair in SWITCHES.values() for label in pair}
+            | {label for options in OPTIONS.values() for label in options} | HELPER_LABELS)
