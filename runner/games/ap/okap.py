@@ -23,7 +23,7 @@ TIMEOUTS = {"daily": 25 * 60}  # seconds, whole attempt; extra has extra_minutes
 START_FAILED = ("waiting for game to start timed out", "do_start exception")
 INCOMPLETE = re.compile(r"以下任务未完成或失败: ?(?P<which>.*)$")  # DailyTask: sub-tasks that returned False
 FAIL_MARK = re.compile(r"任务失败标记 \| (?P<reason>.*)$")
-UNFINISHED = re.compile(r"(?P<note>以下首领未能完成.*)$")  # our world boss plugin: a note, not a failure
+BOSS_NOTE = re.compile(r"(?P<note>(?:以下首领未能完成|发现特殊奇波，跳过首领 ).*)$")
 KILLS = re.compile(r"info_set 已击败首领 (?P<count>\d+)")  # our world boss plugin: running total, the last one counts
 
 
@@ -59,9 +59,9 @@ def read_line(line: str, outcome: Outcome) -> str | None:
             outcome.notes.append(mark["reason"].strip())
     elif kills := KILLS.search(text):
         outcome.kills = int(kills["count"])
-    elif unfinished := UNFINISHED.search(text):
-        if unfinished["note"] not in outcome.notes:
-            outcome.notes.append(unfinished["note"].strip())
+    elif boss := BOSS_NOTE.search(text):
+        if boss["note"] not in outcome.notes:
+            outcome.notes.append(boss["note"].strip())
     return f"ok-ap {level} {text}"
 
 

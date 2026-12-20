@@ -114,7 +114,7 @@ ok-ww handles the game's update prompt (游戏即将重启) itself and starts th
 | `waiting for game to start timed out`, `do_start exception` | Game start failed |
 | `以下任务未完成或失败: [...]` | 一键日常 finished but parts did not: counted as a failure |
 | `任务失败标记 \| <part>: <reason>` | Reason, for the Sheet row |
-| `info_set 已击败首领 N`, `以下首领未能完成: …` (our world boss plugin) | Kill count and unfinished bosses, for the Sheet row |
+| `info_set 已击败首领 N`, `以下首领未能完成: …`, `发现特殊奇波，跳过首领 …` (our world boss plugin) | Kill count, unfinished bosses and special sightings for the Sheet row |
 
 ### The kibo scan
 

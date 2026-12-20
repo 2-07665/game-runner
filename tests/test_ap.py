@@ -22,6 +22,10 @@ def read(texts, level="INFO"):
 
 
 class SheetTests(unittest.TestCase):
+    def test_boss_region_levels_are_independent(self):
+        changes = parse_config([["新芽山谷地图等级", "1"], ["弗利斯城邦地图等级", "3"]], "extra").changes
+        self.assertEqual(changes, {"WorldBossTask.json": {"新芽山谷地图等级": 1, "弗利斯城邦地图等级": 3}})
+
     def test_empty_tab_runs_everything_and_changes_nothing(self):
         config = parse_config([], "daily")
         self.assertEqual((config.enabled, config.skip_once, config.changes), (True, False, {}))
@@ -71,6 +75,12 @@ class LogTests(unittest.TestCase):
         self.assertEqual(outcome.notes, ["以下首领未能完成: 菜鸡、大王"])
         self.assertEqual(parse_config([["每个首领最多击败次数", "1"]], "extra").changes,
                          {"WorldBossTask.json": {"每个首领最多击败次数": 1}})
+
+    def test_special_boss_is_reported_once_without_failing_the_run(self):
+        note = "发现特殊奇波，跳过首领 雷雷云（小地图）"
+        outcome = read(["WorldBossTask:" + note] * 2 + ["TaskExecutor:Successfully Executed Task, Exiting Game and App!"])
+        self.assertEqual(outcome.notes, [note])
+        self.assertEqual(run_mod.judge(outcome), ("success", ""))
 
     def test_world_boss_kill_count_is_the_last_total(self):
         outcome = read(["WorldBossTask:info_set 已击败首领 1", "WorldBossTask:info_set 已击败首领 56",

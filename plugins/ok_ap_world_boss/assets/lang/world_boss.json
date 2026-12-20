@@ -1,4 +1,13 @@
 {
+    "difficulty_names": {
+        "zh_CN": {"terms": ["初之星溯", "启之星泉", "跃之星涌", "莹之星洄"]}
+    },
+    "difficulty_current": {
+        "zh_CN": {"string": "当前地图等级"}
+    },
+    "difficulty_enable": {
+        "zh_CN": {"string": "启用该难度"}
+    },
     "unknown": {
         "zh_CN": {
             "pattern": "未知气息.头目"

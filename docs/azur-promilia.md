@@ -27,6 +27,8 @@ The settings tab (`AP_Config`) uses the same label and value pairs:
 | 选择委托, 使用游戏内自动战斗 | Options of 委托每日 |
 | 删除已读邮件 | Option of 每日收菜 |
 | 每个首领最多击败次数 | Option of the world boss plugin (`extra`) |
+| 新芽山谷地图等级 | 新芽山谷 difficulty, 1–7 (default 2) |
+| 弗利斯城邦地图等级 | 弗利斯城邦 difficulty, 2–7 (default 2) |
 
 The option labels are ok-ap's own names. An option that is missing or empty in the Sheet stays as it is in ok-ap, so list only the ones you want to control from the Sheet. Options are written into ok-ap's config files for the run and put back afterwards.
 
@@ -38,6 +40,10 @@ A daily run fails when ok-ap reports parts as 未完成或失败, so AUTO-MAS tr
 `plugins/` holds ok-ap plugins that are maintained here, one folder each with a `manifest.json`. Before a run, game-runner copies a folder that differs into ok-ap's `ok_import` folder, which is where ok-ap loads plugins from. Edit them here, not there.
 
 - `ok_ap_world_boss` (地图首领讨伐, class `WorldBossTask`): visits the map bosses. Set `extra_task = "WorldBossTask"`. A flying mount must be selected in the game. The 说明 column shows the number of kills and lists bosses it could not finish; the run still counts as done. The time limit is `extra_minutes` in `[ap]`, 180 unless set.
+
+Use unlocked levels only. The Chinese client was tested through level 4. Levels 5–7 use Roman numeral OCR and still need in-game verification. Before combat the plugin reads both regions separately and verifies each requested difficulty on the map. It stops if it cannot confirm the setting. It restores changed regions on completion and attempts the same cleanup on exceptions. A forced stop or lost game connection can prevent restoration. Check the original levels in the task log if interrupted.
+
+For local rematches the plugin walks back during cooldown. It uses the previous kill's verified count and opens the map again after combat or if the boss fails to appear. The CSV under `user_data/reports/world_boss` records the distance before and after correction in metres. A confirmed shiny marker on the minimap or in the field during approach on foot or before attacking skips that boss for this run. The marker can belong to a nearby Kibo. The Sheet lists the boss and detection source, and the CSV records `special_skip`.
 
 ## The special kibo scan
 

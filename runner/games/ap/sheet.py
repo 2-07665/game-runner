@@ -32,6 +32,8 @@ DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
     "删除已读邮件": ("ClaimDailyTask.json", "删除已读邮件", bool),
 }
 EXTRA_OPTIONS: dict[str, tuple[str, str, type]] = {  # for our world boss plugin
+    "新芽山谷地图等级": ("WorldBossTask.json", "新芽山谷地图等级", int),
+    "弗利斯城邦地图等级": ("WorldBossTask.json", "弗利斯城邦地图等级", int),
     "每个首领最多击败次数": ("WorldBossTask.json", "每个首领最多击败次数", int),
 }
 OPTIONS = {"daily": DAILY_OPTIONS, "extra": EXTRA_OPTIONS, "kibo": {}}

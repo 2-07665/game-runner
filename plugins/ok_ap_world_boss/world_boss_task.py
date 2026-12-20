@@ -2,7 +2,8 @@
 
 import csv
 import math
-from contextlib import contextmanager
+import unicodedata
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -17,18 +18,26 @@ from src.core.base_mixin.map_mixin import (
     MapLockedError,
     MapUnavailableError,
     WaypointLockedError,
+    _label,
     _named_box,
 )
 from src.core.user_data import REPORTS_DIR
+from src.data.game_map import map_catalog
 from .world_boss import BossTarget, boss_targets
 from src.icons import Icons
 from src.image.combat_hud import on_foot_attack_visible, read_boss_state
-from src.image.kibo_hunt import has_kibo_target_lock
+from src.image.kibo_hunt import ShinyConfirmation, has_kibo_target_lock
 from src.image.map_location import locate_map_view
 from src.image.route_navigation import MinimapLocator
 from src.route.navigation import FlightControl, RouteKeys, RouteNavigationError
 from src.route.store import RoutePose
 from src.route.task import BaseRouteTask
+
+LEVEL_NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
+DIFFICULTIES = {
+    100000: ("新芽山谷地图等级", 1),
+    101000: ("弗利斯城邦地图等级", 2),
+}
 
 # Closed circuits planned on the atlas. A vertical pan covers roughly half
 # the distance of a horizontal pan. Keep the two halves of each region local.
@@ -80,11 +89,17 @@ class BossReport:
             "rematch": int(rematch),
             "travel_attempts": 0,
             "map_retries": 0,
+            "offset_m": None,
+            "corrected_m": None,
+            "special": "",
             "result": "interrupted",
             "error": "",
         }
         try:
             yield
+        except SpecialNearby as exc:
+            self.row.update(result="special_skip", special=str(exc))
+            raise
         except Exception as exc:
             self.row["result"] = "cancelled" if isinstance(exc, TaskDisabledException) else "failed"
             self.row["error"] = type(exc).__name__
@@ -126,6 +141,10 @@ class BossReport:
                 self.task.logger.warning(f"Boss timing report {self.path}: {exc}")
 
 
+class SpecialNearby(Exception):
+    """A confirmed badge may belong to the boss or a nearby Kibo."""
+
+
 class BossEncountered(Exception):
     """Stop walking and release route keys before combat takes control."""
 
@@ -142,13 +161,23 @@ class WorldBossTask(BaseRouteTask):
         self.icon = Icons.Task
         self.default_config = {"每个首领最多击败次数": 5}
         self.config_type = {"每个首领最多击败次数": {"min": 1, "max": 5, "step": 1}}
+        for key, minimum in DIFFICULTIES.values():
+            self.default_config[key] = 2
+            self.config_type[key] = {"min": minimum, "max": len(LEVEL_NUMERALS), "step": 1}
         self._approaching = False
+        self._special = ShinyConfirmation()
+
+    def _check_special(self, frame):
+        if badges := self._special.scan(frame, self.executor.method):
+            raise SpecialNearby("小地图" if badges[0].minimap else "场景")
 
     def _inspect_frame(self, frame):
         if frame is None:
             return
-        if self._approaching and read_boss_state(frame).present and on_foot_attack_visible(frame):
-            raise BossEncountered
+        if self._approaching:
+            self._check_special(frame)
+            if read_boss_state(frame).present and on_foot_attack_visible(frame):
+                raise BossEncountered
 
     def has_target_lock(self, frame):
         return has_kibo_target_lock(frame)
@@ -298,19 +327,30 @@ class WorldBossTask(BaseRouteTask):
             raise RouteNavigationError(self.tr("未能确认骑乘状态。"))
         self._landed(locator)
 
-    def _walk(self, locator, goal):
+    def _walk(self, locator, goal, *, correct=False):
         self._approaching = True
         try:
             here = self._resting_position(locator)
-            if math.dist(here, goal) > 4:
+            distance = math.dist(here, goal)
+            radius = 1.5 if correct else 4
+            if correct:
+                self._report.row["offset_m"] = round(distance, 2)
+                if distance > 25:
+                    raise RouteNavigationError(f"Outside local correction range: {distance:.1f} m")
+            if distance > radius:
                 with RouteKeys(self.executor.interaction, self._can_drive) as keys:
                     self._follow_line(
                         locator,
                         [RoutePose(here, False), RoutePose(goal, False)],
                         keys,
                         align_departure=True,
-                        arrival_radius=4,
+                        arrival_radius=radius,
                     )
+                if correct:
+                    distance = math.dist(self._resting_position(locator), goal)
+            if correct:
+                self._report.row["corrected_m"] = round(distance, 2)
+                self.log_info(f"回位 {self._report.row['offset_m']} m -> {distance:.2f} m")
         except BossEncountered:
             pass
         finally:
@@ -320,21 +360,45 @@ class WorldBossTask(BaseRouteTask):
         combat = Combat(self, auto_lock_by_default=True)
         deadline = self.active_time() + 180
         combat.combat_end_condition = lambda: self.active_time() >= deadline
+        visible_since = None
         for frame in self.loop(time_out=15, raise_if_time_out=False):
-            if frame is None or not read_boss_state(frame).present or not on_foot_attack_visible(frame):
+            if frame is None or self.is_loading_screen(frame):
+                visible_since = None
+                continue
+            self._check_special(frame)
+            if not read_boss_state(frame).present or not on_foot_attack_visible(frame):
+                visible_since = None
+                continue
+            if visible_since is None:
+                visible_since = self.active_time()
+                continue
+            if self.active_time() - visible_since < 0.65:
                 continue
             if combat.combat_once(raise_if_not_found=False):
                 self.log_info(str(combat.last_result))
                 return
         raise RouteNavigationError(self.tr("未能确认首领进入战斗。"))
 
-    def _near_respawn(self, target):
+    def _near_respawn(self, target, ready):
         self._report.phase("local_check")
-        self._return_map_hud()
         locator = MinimapLocator(target.area, target.xz)
-        for frame in self.loop(time_out=5, raise_if_time_out=False):
+        try:
+            for frame in self.loop(time_out=3, raise_if_time_out=False):
+                if frame is None or self.is_loading_screen(frame) or not on_foot_attack_visible(frame):
+                    continue
+                if locator.locate(frame, radius=52) is not None:
+                    self._walk(locator, target.xz, correct=True)
+                    break
+        except RouteNavigationError as exc:
+            if not self._can_drive():
+                raise
+            self.logger.warning(f"{target.marker.name} 回位失败: {exc}")
+        self._wait_until(ready - 2)
+        self._report.phase("local_check")
+        for frame in self.loop(time_out=12, raise_if_time_out=False):
             if frame is None or self.is_loading_screen(frame):
                 continue
+            self._check_special(frame)
             if not read_boss_state(frame).present or not on_foot_attack_visible(frame):
                 continue
             here = locator.locate(frame, radius=52)
@@ -342,27 +406,30 @@ class WorldBossTask(BaseRouteTask):
                 return True
         return False
 
-    def _visit(self, target: BossTarget, *, rematch=False):
-        before = self._inspect_target(target)
-        self._report.before = before
-        self.log_info(f"{target.marker.name} before {before}")
-        if before.remaining == 0 or before.cooldown:
-            return before, False
-        if rematch and before.remaining is None:
-            raise MapUnavailableError(f"Lost daily counter: {target.marker.name}")
-        if rematch and self._near_respawn(target):
+    def _wait_until(self, ready):
+        delay = ready - self.active_time()
+        if delay > 0:
+            self._report.phase("wait")
+            for _ in self.loop(time_out=delay, yield_frame=False, raise_if_time_out=False):
+                self.sleep(min(0.5, max(0, ready - self.active_time())))
+
+    def _visit(self, target: BossTarget, ready, previous):
+        self._special = ShinyConfirmation()
+        if previous and self._near_respawn(target, ready):
+            before = Challenge(previous.remaining)
             self.log_info(f"{target.marker.name} local rematch")
         else:
-            if rematch:
-                # The panel was closed to check the HUD. Reacquire it for travel.
-                self._report.phase("map")
-                before = self._inspect_target(target)
-                self._report.before = before
-                if before.remaining is None:
-                    raise MapUnavailableError(f"Lost daily counter: {target.marker.name}")
-                if before.remaining == 0 or before.cooldown:
-                    return before, False
+            self._wait_until(ready)
+            self._report.phase("map")
+            before = self._inspect_target(target)
+            self._report.before = before
+            self.log_info(f"{target.marker.name} before {before}")
+            if previous and before.remaining is None:
+                raise MapUnavailableError(f"Lost daily counter: {target.marker.name}")
+            if before.remaining == 0 or before.cooldown:
+                return before, False
             self._approach_target(target, before)
+        self._report.before = before
         self._report.phase("combat")
         self._fight()
         self._report.phase("verify")
@@ -399,13 +466,15 @@ class WorldBossTask(BaseRouteTask):
         self._report = BossReport(self, limit)
         stay = None
         failed = []
+        skipped = []
         total = 0
         while pending or stay:
             rematch = stay is not None
             if stay:
-                ready, group, target, kills, waits = stay
+                (ready, group, target, kills, waits), previous = stay
                 stay = None
             else:
+                previous = None
                 now = self.active_time()
                 entry = min(pending, key=lambda row: (max(now, row[0]), row[1]))
                 pending.remove(entry)
@@ -414,17 +483,17 @@ class WorldBossTask(BaseRouteTask):
             self.info_set("当前首领", name)
             try:
                 with self._report.visit(target, group, rematch):
-                    delay = ready - self.active_time()
-                    if delay > 0:
-                        for _ in self.loop(time_out=delay, yield_frame=False, raise_if_time_out=False):
-                            self.sleep(min(0.5, max(0, ready - self.active_time())))
-                    self._report.phase("map")
-                    state, killed = self._visit(target, rematch=rematch)
+                    state, killed = self._visit(target, ready, previous)
                     self._report.phase("return_hud")
                     self._return_map_hud()
                     self._report.row["result"] = (
                         "kill" if killed else ("capped" if state.remaining == 0 else "cooldown")
                     )
+            except SpecialNearby as exc:
+                skipped.append(name)
+                self.info_set("特殊跳过首领", "、".join(skipped))
+                self.log_info(f"发现特殊奇波，跳过首领 {name}（{exc}）")
+                continue
             except (MapUnavailableError, RouteNavigationError) as exc:
                 self.logger.warning(f"{name}: {exc}")
                 failed.append(name)
@@ -449,7 +518,7 @@ class WorldBossTask(BaseRouteTask):
             # Use the same flight decision as _travel, even for direct waypoints.
             # A delayed respawn on a recheck must not send us to another boss.
             if (killed or rematch) and (target.climb > 0 or not pending):
-                stay = entry
+                stay = entry, state
             else:
                 pending.append(entry)
         if failed:
@@ -460,9 +529,124 @@ class WorldBossTask(BaseRouteTask):
         self._report.complete()
         return total
 
+    def _difficulty_level(self, frame, region, numeral_region):
+        names = self.lang.world_boss.difficulty_names
+        values = {_label(b.name) for b in self.ocr(*region, frame=frame)}
+        matches = [i for i, name in enumerate(names, 1) if _label(name) in values]
+        if matches:
+            return matches[0] if len(matches) == 1 else None
+        # Higher tiers have no verified Chinese names yet. Read the badge
+        # separately and reject partial strings, extra boxes and unknown tiers.
+        boxes = self.ocr(*numeral_region, frame=frame)
+        if len(boxes) == 1:
+            numeral = unicodedata.normalize("NFKC", boxes[0].name).strip()
+            if numeral in LEVEL_NUMERALS[len(names):]:
+                return LEVEL_NUMERALS.index(numeral) + 1
+        return None
+
+    def _map_difficulty(self, frame, area):
+        level = self._difficulty_level(frame, (0.055, 0.134, 0.145, 0.182), (0.029, 0.135, 0.063, 0.18))
+        if not level or not self._map_text(frame, "world_title", WORLD_BUTTON):
+            return None
+        titles = self.ocr(0.34, 0.015, 0.66, 0.085, frame=frame)
+        if _named_box(titles, self._map_names("area", area)):
+            return level
+
+    def _difficulty_menu(self, frame):
+        level = self._difficulty_level(frame, (0.38, 0.308, 0.62, 0.38), (0.466, 0.274, 0.534, 0.324))
+        if not level:
+            return None
+        lang = self.lang.world_boss
+        actions = self.ocr(0.38, 0.72, 0.62, 0.96, frame=frame)
+        if button := _named_box(actions, [lang.difficulty_enable]):
+            return level, button
+        if _named_box(actions, [lang.difficulty_current]):
+            return level, None
+
+    def map_panel_visible(self, frame):
+        # Also allow the normal HUD recovery loop to close a stranded preview.
+        return super().map_panel_visible(frame) or self._difficulty_menu(frame) is not None
+
+    def _open_difficulty(self, area):
+        self.open_region_map(area.id)
+        last = None
+        for frame in self.loop(time_out=6, raise_if_time_out=False):
+            level = self._map_difficulty(frame, area) if frame is not None else None
+            if level and level == last:
+                return level
+            last = level
+        raise MapUnavailableError(f"无法读取{area.name}地图等级")
+
+    def _set_difficulty(self, area, goal):
+        # The carousel previews adjacent levels. Only the regional map proves
+        # activation, including after a delayed return from the success overlay.
+        last = None
+        next_input = 0
+        for frame in self.loop(time_out=24, raise_if_time_out=False):
+            if frame is None or self.is_loading_screen(frame):
+                last = None
+                continue
+            level = self._map_difficulty(frame, area)
+            menu = None if level else self._difficulty_menu(frame)
+            state = (level, menu[0] if menu else None, bool(menu and menu[1]))
+            if state != last:
+                last = state
+                continue
+            if level == goal:
+                self.log_info(f"{area.name}地图等级已确认 {goal}")
+                return
+            if self.active_time() < next_input:
+                continue
+            h, w = frame.shape[:2]
+            if level:
+                self.click(round(w * 0.156), round(h * 0.159))
+            elif menu:
+                selected, enable = menu
+                if selected != goal:
+                    self.click(round(w * (0.03 if selected > goal else 0.97)), round(h * 0.55))
+                elif enable:
+                    self.click(enable)
+                else:
+                    self.send_key("esc", down_time=0.08)
+            else:
+                continue
+            next_input = self.active_time() + 1.3
+        raise MapUnavailableError(f"未能确认{area.name}地图等级 {goal}")
+
+    def _restore_difficulty(self, area, original):
+        try:
+            if self._open_difficulty(area) != original:
+                self._set_difficulty(area, original)
+            self._return_map_hud()
+            self.info_set(f"{area.name}已恢复等级", original)
+        except Exception:
+            self.logger.error(f"{area.name}地图等级恢复未确认，请检查原等级 {original}")
+            raise
+
+    @contextmanager
+    def _boss_difficulties(self):
+        goals = {}
+        for area_id, (key, minimum) in DIFFICULTIES.items():
+            goal = self.config_int(key, 2)
+            if not minimum <= goal <= len(LEVEL_NUMERALS):
+                raise ValueError(f"{key}应为 {minimum}–{len(LEVEL_NUMERALS)}")
+            goals[area_id] = goal
+        with ExitStack() as restore:
+            for area_id, goal in goals.items():
+                area = map_catalog()[area_id]
+                original = self._open_difficulty(area)
+                self.info_set(f"{area.name}原等级", original)
+                if original != goal:
+                    # Register before clicking in case verification itself fails.
+                    restore.callback(self._restore_difficulty, area, original)
+                    self._set_difficulty(area, goal)
+            self._return_map_hud()
+            yield
+
     def run(self):
         self._return_map_hud()
         limit = max(1, min(5, self.config_int("每个首领最多击败次数", 5)))
         self.info_set("已击败首领", 0)
         targets = {t.marker.id: t for t in boss_targets()}
-        self._circuit([targets[key] for circuit in CIRCUITS for key in circuit], limit)
+        with self._boss_difficulties():
+            self._circuit([targets[key] for circuit in CIRCUITS for key in circuit], limit)
