@@ -10,7 +10,6 @@ from pathlib import Path
 from ...core import settings as core
 from ...core.settings import SettingsError, resolve as _resolve
 
-QUALITIES = ("sd", "hd", "uhd")
 SERVERS = ("cn", "global")
 
 
@@ -30,7 +29,6 @@ class Account:
     region: str = ""  # e.g. "America"; empty means "the only role of this login"
     cuid: str = ""  # only needed when several launcher logins are cached
     game_exe: Path | None = None
-    quality: str = "hd"
     config_sheet: str = "WW_Config"
     daily_time: dt.time | None = None  # time of the daily run: local, or UTC when it has a timezone
     utc_offset: float | None = None  # server timezone override for weekly resets
@@ -112,9 +110,6 @@ def _account(name: str, raw: dict) -> Account:
     server = str(raw.get("server") or "").strip().lower()
     if server not in SERVERS:
         raise SettingsError(f"{where}: server must be \"cn\" or \"global\"")
-    quality = str(raw.get("quality") or "hd").strip().lower()
-    if quality not in QUALITIES:
-        raise SettingsError(f"{where}: quality must be sd, hd or uhd")
     daily_time = None
     if raw.get("daily_time"):
         try:
@@ -134,7 +129,6 @@ def _account(name: str, raw: dict) -> Account:
         region=str(raw.get("region") or "").strip(),
         cuid=str(raw.get("cuid") or "").strip(),
         game_exe=Path(game_exe) if game_exe else None,
-        quality=quality,
         config_sheet=str(raw.get("config_sheet") or "WW_Config"),
         daily_time=daily_time,
         utc_offset=float(raw["utc_offset"]) if raw.get("utc_offset") is not None else None,

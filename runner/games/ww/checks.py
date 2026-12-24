@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Iterator
 
 from . import sheet as sheet_mod
-from .okww import okww_python
+from .okww import game_command, okww_python
 from .settings import Settings
 from .status import read_status
 
@@ -26,7 +26,8 @@ def run_checks(settings: Settings) -> Iterator[Line]:
         if account.game_exe is None:
             yield FAIL, f"{prefix} game", "game_exe is not set"
         elif account.game_exe.is_file():
-            yield OK, f"{prefix} game", f"{account.game_exe} ({account.quality})"
+            flags = " ".join(game_command(account)[2:-1])
+            yield OK, f"{prefix} game", f"{account.game_exe} ({flags})"
         else:
             yield FAIL, f"{prefix} game", f"file not found: {account.game_exe}"
         try:

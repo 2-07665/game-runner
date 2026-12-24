@@ -6,6 +6,7 @@ and its log file. Nothing is imported from it.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -46,8 +47,38 @@ class Outcome(okscript.Outcome):
     stamina_seen: list[list[int]] = field(default_factory=list)
 
 
+def _launcher_data(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _lowest_installed_tier(folder: Path, tiers: dict) -> str:
+    # Saved tiers can outlive an uninstall, so prefer the installation manifest.
+    bundles = _launcher_data(folder / "launcherDownloadConfig.json").get("bundles")
+    for source in (bundles, tiers):
+        if isinstance(source, dict):
+            available = {key.lower() for key in source}
+            for tier in ("sd", "hd", "uhd"):
+                if tier in available:
+                    return tier
+    return "hd"
+
+
 def game_command(account: Account) -> list[str]:
-    return [str(account.game_exe), "Client", f"-krqlv={account.quality}", "-SkipSplash"]
+    folder = account.game_exe.parent
+    state = _launcher_data(folder / "Client" / "Saved" / "LauncherBridge" / "PackageState.json")
+    tiers = state.get("tiers")
+    tiers = {k.lower(): v for k, v in tiers.items()} if isinstance(tiers, dict) else {}
+    tier = _lowest_installed_tier(folder, tiers)
+    command = [str(account.game_exe), "Client", f"-krqlv={tier}"]
+    entry = tiers.get(tier)
+    package = entry.get("packageType") if isinstance(entry, dict) else None
+    if package in ("min", "max"):
+        command.append(f"-krpkg={package}")
+    return [*command, "-SkipSplash"]
 
 
 def client_exe(account: Account) -> Path:
@@ -134,9 +165,10 @@ def start_game(account: Account, log: Callable[[str], None], progress: Progress,
     reason = ""
     for number in range(1, GAME_LAUNCHES + 1):
         watcher = new_watcher()
-        log(f"starting game: {account.game_exe}" + (f" (launch {number} of {GAME_LAUNCHES})" if number > 1 else ""))
+        command = game_command(account)
+        log(f"starting game: {subprocess.list2cmdline(command)}" + (f" (launch {number} of {GAME_LAUNCHES})" if number > 1 else ""))
         try:
-            (launch or (lambda: subprocess.Popen(game_command(account), cwd=str(account.game_exe.parent))))()
+            (launch or (lambda: subprocess.Popen(command, cwd=str(account.game_exe.parent))))()
         except OSError as exc:
             return f"could not start the game: {exc}"
         reason = f"no game window after {GAME_START_SECONDS // 60} minutes"

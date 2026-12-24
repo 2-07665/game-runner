@@ -51,7 +51,6 @@ def interactive(project_root: Path, ask: Callable[[str], str] = input, say: Call
             accounts[name.lower()] = {
                 "server": login.server, "region": region,
                 "game_exe": question(f"[{name}] Path of this server's 'Wuthering Waves.exe'"),
-                "quality": question(f"[{name}] Game resource quality (sd, hd, uhd)", "hd"),
                 "config_sheet": question(f"[{name}] Sheet tab with this account's settings", f"WW_{name.upper()}_Config"),
                 "daily_time": question(f"[{name}] Local time of the daily run in AUTO-MAS (HH:MM)", "16:00"),
             }

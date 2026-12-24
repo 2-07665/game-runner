@@ -242,7 +242,7 @@ class OkwwLogTests(unittest.TestCase):
 
     def test_commands(self):
         from runner.games.ww.settings import Account
-        account = Account(name="us", server="global", game_exe=Path("D:/G/Wuthering Waves.exe"), quality="uhd")
+        account = Account(name="us", server="global", game_exe=Path("D:/G/Wuthering Waves.exe"))
         self.assertEqual(okww.device_changes(account), {"devices.json": {"pc_full_path": str(
             Path("D:/G/Client/Binaries/Win64/Client-Win64-Shipping.exe"))}})
         self.assertEqual(okww.okww_python(Path("no-such-okww"), Path("X:/py.exe")), str(Path("X:/py.exe")))
@@ -251,6 +251,53 @@ class OkwwLogTests(unittest.TestCase):
                          ["-m", "ok", "run_task", "TacetTask", "-e", "-c", "wwrunner_okww_config:config"])
         self.assertTrue((okww.HOOK_DIR / "wwrunner_okww_config.py").is_file())
         self.assertTrue(okww.okww_environment()["PYTHONPATH"].startswith(str(okww.HOOK_DIR)))
+
+    def test_game_command_reads_each_install_and_tier_at_launch(self):
+        from runner.games.ww.settings import Account
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cn = Account("cn", "cn", game_exe=root / "cn" / "Wuthering Waves.exe")
+            us = Account("us", "global", game_exe=root / "us" / "Wuthering Waves.exe")
+            for account, package in [(cn, "min"), (us, "max")]:
+                state = account.game_exe.parent / "Client/Saved/LauncherBridge/PackageState.json"
+                state.parent.mkdir(parents=True)
+                tiers = {"UHD": {"packageType": "max"}, "HD": {"packageType": package}}
+                state.write_text(json.dumps({"tiers": tiers}), encoding="utf-8-sig")
+            self.assertEqual(okww.game_command(cn), [str(cn.game_exe), "Client", "-krqlv=hd", "-krpkg=min", "-SkipSplash"])
+            self.assertIn("-krpkg=max", okww.game_command(us))
+            state.write_text('{"tiers":{"HD":{"packageType":"min"}}}', encoding="utf-8")
+            self.assertIn("-krpkg=min", okww.game_command(us))
+
+    def test_game_command_uses_lowest_installed_tier(self):
+        from runner.games.ww.settings import Account
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder) / "Game"
+            account = Account("cn", "cn", game_exe=game / "Wuthering Waves.exe")
+            state = game / "Client/Saved/LauncherBridge/PackageState.json"
+            state.parent.mkdir(parents=True)
+            state.write_text('{"tiers":{"SD":{"packageType":"max"}}}', encoding="utf-8")
+            self.assertEqual(okww.game_command(account)[2:-1], ["-krqlv=sd", "-krpkg=max"])
+            manifest = game / "launcherDownloadConfig.json"
+            manifest.write_text('{"bundles":{"UHD":{}}}', encoding="utf-8")
+            self.assertEqual(okww.game_command(account)[2:-1], ["-krqlv=uhd"])
+            manifest.write_text('{"bundles":{"UHD":{},"HD":{},"SD":{}}}', encoding="utf-8")
+            self.assertEqual(okww.game_command(account)[2:-1], ["-krqlv=sd", "-krpkg=max"])
+            manifest.write_text('{"bundles":{"UHD":{},"HD":{}}}', encoding="utf-8")
+            self.assertEqual(okww.game_command(account)[2:-1], ["-krqlv=hd"])
+            manifest.write_text("invalid", encoding="utf-8")
+            self.assertEqual(okww.game_command(account)[2:-1], ["-krqlv=sd", "-krpkg=max"])
+
+    def test_game_command_keeps_previous_arguments_without_valid_package(self):
+        from runner.games.ww.settings import Account
+        with tempfile.TemporaryDirectory() as folder:
+            account = Account("cn", "cn", game_exe=Path(folder) / "Wuthering Waves.exe")
+            state = Path(folder) / "Client/Saved/LauncherBridge/PackageState.json"
+            state.parent.mkdir(parents=True)
+            for content in (None, "{", "null", '{"tiers":{"HD":null}}',
+                            '{"tiers":{"HD":{"packageType":"unknown"}}}'):
+                if content is not None:
+                    state.write_text(content, encoding="utf-8")
+                self.assertEqual(okww.game_command(account), [str(account.game_exe), "Client", "-krqlv=hd", "-SkipSplash"])
 
     def test_hook_removes_only_wgc_hdr(self):
         import importlib, sys, types
