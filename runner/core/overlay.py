@@ -17,7 +17,9 @@ Changes = dict[str, dict[str, object]]  # file name -> {key: value}
 
 
 class ConfigOverlay:
-    def __init__(self, configs_dir: Path, backup_dir: Path, changes: Changes) -> None:
+    def __init__(self, configs_dir: Path, backup_dir: Path, changes: Changes, *,
+                 backup_only: tuple[str, ...] = ()) -> None:
+        self.backup_only = backup_only
         self.configs_dir = configs_dir
         self.backup_dir = backup_dir
         self.changes = changes
@@ -39,7 +41,7 @@ class ConfigOverlay:
         if not self.changes:
             return self
         self.backup_dir.mkdir(parents=True, exist_ok=True)
-        for name in self.changes:  # save everything before changing anything
+        for name in dict.fromkeys((*self.changes, *self.backup_only)):  # save before writing
             source = self.configs_dir / name
             if source.exists():
                 shutil.copy2(source, self.backup_dir / name)

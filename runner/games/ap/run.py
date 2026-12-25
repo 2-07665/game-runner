@@ -73,7 +73,10 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
         return finish("failure", "set extra_task in settings.toml [ap] (the class name of the ok-ap task)")
     if not (settings.okap_path / "main.py").is_file() or not settings.okap_python.is_file():
         return finish("failure", "ok-ap or its Python was not found; check okap_path in settings.toml")
-    changes = ConfigOverlay(configs, backup_dir, config.changes)
+    # ok-ap 0.12.1 migrates these files together. Restoring DailyTask alone would
+    # roll back the old switches but leave their migrated values in the home files.
+    home_files = ("HomeDailyTask.json", "HomeIncubateTask.json") if "DailyTask.json" in config.changes else ()
+    changes = ConfigOverlay(configs, backup_dir, config.changes, backup_only=home_files)
     for name in plugins.sync(ROOT / "plugins", settings.okap_path, dry_run):
         say(f"{'would copy' if dry_run else 'copied'} our plugin {name} into ok-ap's ok_import")
     timeout = settings.extra_minutes * 60 if mode == "extra" else okap.TIMEOUTS[mode]

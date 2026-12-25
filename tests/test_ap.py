@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import textwrap
@@ -31,19 +32,25 @@ class SheetTests(unittest.TestCase):
         self.assertEqual((config.enabled, config.skip_once, config.changes), (True, False, {}))
 
     def test_switches_and_only_the_options_that_have_a_value(self):
-        rows = [["日常任务", "TRUE", "家园每日", "FALSE"], ["日常跳过一次", "是", "选择委托", "常青之庇"],
-                ["锄大地任务", "否", "自动孵蛋", ""], ["a note", "x"]]
+        rows = [["日常任务", "TRUE", "委托每日", "FALSE"], ["日常跳过一次", "是", "选择委托", "常青之庇"],
+                ["锄大地任务", "否", "委托类别", "武备获取"], ["a note", "x"]]
         daily = parse_config(rows, "daily")
         self.assertTrue(daily.enabled and daily.skip_once)
-        self.assertEqual(daily.changes, {"DailyTask.json": {"家园每日": False},
+        self.assertEqual(daily.changes, {"DailyTask.json": {"委托每日": False},
                                          "CommissionDailyTask.json": {"选择委托": "常青之庇"}})
         extra = parse_config(rows, "extra")
         self.assertEqual((extra.enabled, extra.skip_once, extra.changes), (False, False, {}))
         self.assertNotIn("a note", known_labels())
 
+    def test_blank_and_retired_options_leave_local_settings_alone(self):
+        rows = [["委托每日", "  ", "选择委托", ""], ["家园每日", "FALSE", "自动孵蛋", "TRUE"],
+                ["新芽山谷地图等级", "", "弗利斯城邦地图等级", " "], ["每个首领最多击败次数", "1"]]
+        for mode in ("daily", "extra"):
+            self.assertEqual(parse_config(rows, mode).changes, {})
+
     def test_bad_value(self):
         with self.assertRaises(SheetError):
-            parse_config([["每日收菜", "maybe"]], "daily")
+            parse_config([["委托每日", "maybe"]], "daily")
 
 
 class LogTests(unittest.TestCase):
@@ -73,8 +80,6 @@ class LogTests(unittest.TestCase):
         outcome = read(["WorldBossTask:以下首领未能完成: 菜鸡、大王", "TaskExecutor:Successfully Executed Task, Exiting Game and App!"])
         self.assertEqual(run_mod.judge(outcome), ("success", ""))
         self.assertEqual(outcome.notes, ["以下首领未能完成: 菜鸡、大王"])
-        self.assertEqual(parse_config([["每个首领最多击败次数", "1"]], "extra").changes,
-                         {"WorldBossTask.json": {"每个首领最多击败次数": 1}})
 
     def test_special_boss_is_reported_once_without_failing_the_run(self):
         note = "发现特殊奇波，跳过首领 雷雷云（小地图）"
@@ -105,6 +110,56 @@ MODE
 '''
 
 
+class CommissionOverlayTests(unittest.TestCase):
+    def test_daily_restores_migration_as_a_unit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            configs = root / "configs"
+            configs.mkdir()
+            (root / "main.py").touch()
+            settings = settings_mod.parse({"ap": {"okap_path": folder, "okap_python": sys.executable}},
+                                          root / "settings.toml")
+            store = mock.Mock()
+            store.rows.return_value = [["委托每日", "FALSE", "选择委托", "常青之庇"], ["委托类别", "武备获取"]]
+            daily = configs / "DailyTask.json"
+            commission = configs / "CommissionDailyTask.json"
+            home = configs / "HomeDailyTask.json"
+            incubate = configs / "HomeIncubateTask.json"
+            daily.write_text('{"委托每日":true,"家园每日":false,"一键家园订单":true}', encoding="utf-8")
+            commission.write_text('{"选择委托":"银光闪闪"}', encoding="utf-8")
+            home.write_text('{"自动孵蛋":true}', encoding="utf-8")
+
+            def snapshot():
+                return {p.name: p.read_bytes() for p in configs.iterdir()}
+
+            def task(*args, **kwargs):
+                self.assertEqual(json.loads(daily.read_bytes()), {"委托每日": False, "家园每日": False, "一键家园订单": True})
+                self.assertEqual(json.loads(commission.read_bytes()), {"选择委托": "常青之庇"})
+                self.assertEqual(home.read_bytes(), original[home.name])
+                self.assertFalse(incubate.exists())
+                # Simulate the three writes made by migrate_home_daily on first launch.
+                daily.write_text('{"委托每日":false,"家园每日":true,"孵化奇波":false}', encoding="utf-8")
+                home.write_text('{"家园订单":true}', encoding="utf-8")
+                incubate.write_text('{"自动孵蛋":true}', encoding="utf-8")
+                if fail:
+                    raise RuntimeError("fixture")
+                return okap.Outcome(finished=True)
+
+            original = snapshot()
+            with mock.patch.object(run_mod, "_open", return_value=store), \
+                    mock.patch.object(run_mod.plugins, "sync", return_value=[]), \
+                    mock.patch.object(okap, "run_task", side_effect=task) as run_task:
+                for fail in (False, True):
+                    log = RunLog(root / "ap.log", "APRUN", echo=False)
+                    if fail:
+                        with self.assertRaisesRegex(RuntimeError, "fixture"):
+                            run_mod.run(settings, "daily", log)
+                    else:
+                        self.assertEqual(run_mod.run(settings, "daily", log), 0)
+                    self.assertEqual(snapshot(), original)
+                self.assertEqual(run_task.call_count, 2)
+
+
 class WholeRunTests(unittest.TestCase):
     """A stand-in ok-ap that only writes log lines. No Sheet: the run goes on with ok-ap's own settings."""
 
@@ -120,7 +175,9 @@ class WholeRunTests(unittest.TestCase):
                                                   "extra_task": extra}}, root / "settings.toml")
             log = RunLog(root / "logs" / "ap.log", "APRUN", echo=False)
             quiet = lambda image: Progress(sample=lambda: Sample(False))  # no Windows tasklist in tests
-            with mock.patch.object(okap, "Progress", quiet):
+            with mock.patch.object(okap, "Progress", quiet), mock.patch.object(okap, "close_all"), \
+                    mock.patch.object(run_mod, "save_screenshot", return_value=False), \
+                    mock.patch.object(run_mod, "_open", side_effect=SheetError("offline")):
                 code = run_mod.run(settings, mode, log)
             lines = (root / "logs" / "ap.log").read_text(encoding="utf-8").splitlines()
             self.assertEqual(sum("APRUN_" in line for line in lines), 1)

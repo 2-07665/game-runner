@@ -22,15 +22,14 @@ The settings tab (`AP_Config`) uses the same label and value pairs:
 | 日常任务, 锄大地任务, 奇波巡游任务 | Run this task (`daily`, `extra`, `kibo`). Empty means yes. |
 | 日常跳过一次, 锄大地跳过一次, 巡游跳过一次 | Skip the next run. Cleared after use. |
 | 委托类别 | Not read. It only narrows the 选择委托 dropdown in the Sheet. |
-| 家园每日, 委托每日, 每日收菜 | Which parts 一键日常 runs |
-| 自动孵蛋, 自动买种子, 自动添加种子, 孵化带特殊标志的蛋 | Options of 家园每日 |
-| 选择委托, 使用游戏内自动战斗 | Options of 委托每日 |
-| 删除已读邮件 | Option of 每日收菜 |
-| 每个首领最多击败次数 | Option of the world boss plugin (`extra`) |
+| 委托每日 | Enable or disable commissions during 一键日常 |
+| 选择委托 | Commission to use when enabled |
 | 新芽山谷地图等级 | 新芽山谷 difficulty, 1–7 (default 2) |
 | 弗利斯城邦地图等级 | 弗利斯城邦 difficulty, 2–7 (default 2) |
 
-The option labels are ok-ap's own names. An option that is missing or empty in the Sheet stays as it is in ok-ap, so list only the ones you want to control from the Sheet. Options are written into ok-ap's config files for the run and put back afterwards.
+Only the two commission options and two map levels above override local settings. Missing or blank values leave the local choice in place. Other options, including home tasks, incubation and boss kill limits, are managed in ok-ap.
+
+When 委托每日 is set, the runner backs up both home files alongside DailyTask.json because ok-ap can migrate those three files together. It restores them after the run, including on failure. Open ok-ap directly after an upgrade to let it save the migration permanently.
 
 The results tab (`AP_Runs`) gets one row per run: 时间, 任务, 结果, 用时(分), 说明.
 A daily run fails when ok-ap reports parts as 未完成或失败, so AUTO-MAS tries again.

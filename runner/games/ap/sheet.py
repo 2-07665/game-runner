@@ -20,21 +20,12 @@ SWITCHES = {
 }
 # Sheet label -> (ok-ap config file, key in it, type). The label is ok-ap's own name of the option.
 DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
-    "家园每日": ("DailyTask.json", "家园每日", bool),
     "委托每日": ("DailyTask.json", "委托每日", bool),
-    "每日收菜": ("DailyTask.json", "每日收菜", bool),
-    "自动孵蛋": ("HomeDailyTask.json", "自动孵蛋", bool),
-    "自动买种子": ("HomeDailyTask.json", "自动买种子", bool),
-    "自动添加种子": ("HomeDailyTask.json", "自动添加种子", bool),
-    "孵化带特殊标志的蛋": ("HomeIncubateTask.json", "孵化带特殊标志的蛋", bool),
     "选择委托": ("CommissionDailyTask.json", "选择委托", str),
-    "使用游戏内自动战斗": ("CommissionDailyTask.json", "使用游戏内自动战斗", bool),
-    "删除已读邮件": ("ClaimDailyTask.json", "删除已读邮件", bool),
 }
 EXTRA_OPTIONS: dict[str, tuple[str, str, type]] = {  # for our world boss plugin
     "新芽山谷地图等级": ("WorldBossTask.json", "新芽山谷地图等级", int),
     "弗利斯城邦地图等级": ("WorldBossTask.json", "弗利斯城邦地图等级", int),
-    "每个首领最多击败次数": ("WorldBossTask.json", "每个首领最多击败次数", int),
 }
 OPTIONS = {"daily": DAILY_OPTIONS, "extra": EXTRA_OPTIONS, "kibo": {}}
 # Labels that only help the person fill the tab in, e.g. the category that narrows the 选择委托 dropdown.
