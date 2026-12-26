@@ -1,11 +1,13 @@
 """Let ok-sp connect to Silver Palace and run its one-click daily."""
 
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 from ...core import okscript
+from ...core.overlay import ConfigOverlay
 from ...core.process import kill_images, kill_python, run_quiet
 from ...core.progress import Progress
 from .settings import Settings
@@ -65,15 +67,17 @@ def close_all(python: Path) -> None:
     kill_images((*LAUNCHERS, GAME))
 
 
-def run_task(settings: Settings, log: Callable[[str], None], on_failure: Callable[[], None]) -> Outcome:
+def run_task(settings: Settings, log: Callable[[str], None], on_failure: Callable[[], None], *,
+             overlay: ConfigOverlay | None = None) -> Outcome:
     outcome = Outcome()
     log("closing ok-sp, launcher and game before a fresh start")
     close_all(settings.oksp_python)  # A retry must not reconnect to a stuck game.
-    try:
-        okscript.follow(command(settings.oksp_python), settings.oksp_path, settings.oksp_path / "logs",
-                        settings.log_dir / "sp-daily.console.log", lambda line: read_line(line, outcome),
-                        outcome, log, Progress(GAME),
-                        on_failure=on_failure, name="ok-sp")
-        return outcome
-    finally:
-        close_all(settings.oksp_python)
+    with overlay or nullcontext():
+        try:
+            okscript.follow(command(settings.oksp_python), settings.oksp_path, settings.oksp_path / "logs",
+                            settings.log_dir / "sp-daily.console.log", lambda line: read_line(line, outcome),
+                            outcome, log, Progress(GAME),
+                            on_failure=on_failure, name="ok-sp")
+            return outcome
+        finally:
+            close_all(settings.oksp_python)

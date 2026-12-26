@@ -1,3 +1,4 @@
+import json
 import re
 import sys
 import tempfile
@@ -31,6 +32,34 @@ class SilverPalaceTests(unittest.TestCase):
         self.log = RunLog(self.root / "logs/sp-daily.log", "SPRUN", echo=False)
         self.store = self.enterContext(patch.object(cli.SheetStore, "open")).return_value
         self.store.rows.return_value = [["日常任务", True], ["日常跳过一次", False]]
+
+    def test_training_overlay_restored_on_failure(self):
+        configs = self.project / "configs"
+        configs.mkdir()
+        path = configs / "DailyUnifiedTask.json"
+        original = '{"自动历练": false, "允许消耗精力领奖": false, "日常筹备": "动机分析"}'
+        path.write_text(original, encoding="utf-8")
+        self.store.rows.return_value += [["自动历练", True], ["历练类别", "潜质探索"], ["选择副本", "重力实验"]]
+        seen = []
+
+        def fail(*args, **kwargs):
+            seen.append(json.loads(path.read_text(encoding="utf-8")))
+            raise RuntimeError("stopped")
+
+        with patch.object(oksp, "close_all"), patch.object(oksp, "Progress"), patch.object(okscript, "follow", fail):
+            self.assertEqual(run(self.settings, self.log), 1)
+        self.assertEqual(seen, [dict(json.loads(original), 自动历练=True, 历练目标="潜质探索", 潜质探索="重力实验")])
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_training_switch_and_stale_dungeon(self):
+        self.assertEqual(sheet.parse_config([]).training_changes(), ({}, ""))
+        off = {"DailyUnifiedTask.json": {"自动历练": False}}
+        rows = [["历练类别", "行装整顿"], ["选择副本", "重力实验"]]
+        self.assertEqual(sheet.parse_config([["自动历练", False], *rows]).training_changes(), (off, ""))
+        for selection in (rows, rows[:1], rows[1:]):
+            changes, warning = sheet.parse_config([["自动历练", True], *selection]).training_changes()
+            self.assertEqual(changes, off)
+            self.assertIn("跳过历练", warning)
 
     def test_disabled(self):
         self.store.rows.return_value = [["日常任务", False]]

@@ -44,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
             store = SheetStore.open(config.sheet.id, config.sheet.service_account_file)
             switches = sheet.parse_config(store.rows(config.config_tab))
             print(f"OK {config.config_tab}: enabled={switches.enabled} skip_once={switches.skip_once}")
+            changes, warning = switches.training_changes()
+            if changes:
+                print(f"DailyUnifiedTask: {changes['DailyUnifiedTask.json']}")
+            if warning:
+                print(f"WARN {warning}")
             rows = store.rows(config.runs_tab)
             if rows and rows[0] != sheet.RUNS_HEADER:
                 print(f"FAIL {config.runs_tab}: expected {sheet.RUNS_HEADER}")

@@ -1,9 +1,10 @@
-"""Read daily switches, run ok-sp with its local options and record the result."""
+"""Apply daily Sheet options for one ok-sp run and record the result."""
 
 import datetime as dt
 import shutil
 from tempfile import mkdtemp
 
+from ...core.overlay import ConfigOverlay
 from ...core.process import save_screenshot
 from ...core.runlog import RunLog
 from ...core.sheet import SheetStore
@@ -53,6 +54,14 @@ def run(settings: Settings, log: RunLog, *, dry_run: bool = False, force: bool =
         config = sheet.SheetConfig()
         notes.append(f"读取表格配置失败，使用默认配置: {exc}")
         log.line(notes[-1])
+    changes, warning = config.training_changes()
+    overlay = ConfigOverlay(settings.oksp_path / "configs", settings.root / "state" / "sp-overlay-backup", changes)
+    if not dry_run:
+        try:
+            for name in overlay.restore():
+                log.line(f"restored interrupted ok-sp config: {name}")
+        except OSError as exc:
+            return finish("失败", f"恢复 ok-sp 配置失败: {exc}")
     if not force and (not config.enabled or config.skip_once):
         if config.skip_once and not dry_run:
             try:
@@ -63,6 +72,11 @@ def run(settings: Settings, log: RunLog, *, dry_run: bool = False, force: bool =
         return finish("跳过", sheet.SKIP_ONCE if config.skip_once else "日常任务已关闭")
     if not (settings.oksp_path / "main.py").is_file() or not settings.oksp_python.is_file():
         return finish("失败", "ok-sp or its Python was not found; check [sp] in settings.toml")
+    if warning:
+        notes.append(warning)
+        log.line(warning)
+    for line in overlay.preview():
+        log.line(line)
     if dry_run:
         log.line(" ".join(oksp.command(settings.oksp_python)))
         return log.finish(True, "dry run, nothing was started or written")
@@ -73,7 +87,7 @@ def run(settings: Settings, log: RunLog, *, dry_run: bool = False, force: bool =
             log.line(f"screenshot saved: {path}")
 
     try:
-        outcome = oksp.run_task(settings, log.line, screenshot)
+        outcome = oksp.run_task(settings, log.line, screenshot, overlay=overlay)
     except Exception as exc:
         return finish("失败", f"{type(exc).__name__}: {exc}")
     if outcome.error or not outcome.finished:
