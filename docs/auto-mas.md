@@ -56,4 +56,4 @@ Put it first in the daily queue, so the games run on the new version.
 | --- | --- |
 | `Close-WutheringWaves.ps1`, `Close-AzurPromilia.ps1`, `Close-SilverPalace.ps1` | After-task hook of each user: nothing stays open, also when AUTO-MAS stopped a run at a time limit |
 | `Heartbeat-Queue<N>-Start.ps1`, `-End.ps1` | Before and after a queue: ping [Healthchecks](https://healthchecks.io). Copy `heartbeat-urls.example.psd1` to `heartbeat-urls.psd1` and fill in the URLs |
-| `Start-Snowbreak.ps1`, `Close-Snowbreak.ps1` | Start Snowbreak through Steam and wait for its window; close it afterwards. For a script AUTO-MAS runs itself |
+| `Start-Snowbreak.ps1`, `Close-Snowbreak.ps1` | Start Snowbreak through Steam and wait for its window. After the task, close Snowbreak and ask Steam to exit even if it started with Windows. For a script AUTO-MAS runs itself |
