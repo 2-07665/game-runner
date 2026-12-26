@@ -107,7 +107,7 @@ class SheetStore:
         try:
             import gspread
         except ImportError:
-            raise SheetError("gspread is not installed: pip install gspread google-auth") from None
+            raise SheetError("gspread is not installed: run uv sync --locked in the game-runner folder") from None
         try:
             return cls(gspread.service_account(filename=str(key_file)).open_by_key(sheet_id))
         except Exception as exc:

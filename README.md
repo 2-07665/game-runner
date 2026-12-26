@@ -12,9 +12,11 @@ game-runner does one job per call: read the switches, decide, run the task, chec
 | Silver Palace (`sp`) | [ok-sp](https://github.com/Xicheng-Z/ok-sp) | daily with Sheet switches | [docs/silver-palace.md](docs/silver-palace.md) |
 
 ```
-python run.py ww run daily
-python run.py ap run daily
-python run.py update
+uv sync --locked
+uv run run.py ww run daily
+uv run run.py ap run daily
+uv run run.py sp run daily
+uv run run.py update
 ```
 
 Every run command takes `--dry-run`, which shows what it would do and starts nothing.
