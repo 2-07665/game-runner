@@ -96,11 +96,12 @@ def run(settings: Settings, log: RunLog, *, dry_run: bool = False, force: bool =
         return finish("失败", f"ok-sp exited with code {outcome.exit_code}")
     if outcome.needs_review:
         notes.append(outcome.counts)
-        try:
-            log.line(archive_pending(settings))
-        except OSError as exc:
-            # Retrying the game cannot repair an archive failure.
-            notes.append(f"待核验记录归档失败：{exc}")
-            log.line(notes[-1])
+        if outcome.pending:
+            try:
+                log.line(archive_pending(settings))
+            except OSError as exc:
+                # Retrying the game cannot repair an archive failure.
+                notes.append(f"待核验记录归档失败：{exc}")
+                log.line(notes[-1])
         return finish("需检查", "需检查：" + (outcome.conclusion or "结果待核验"))
     return finish("成功", "一键日常完成")

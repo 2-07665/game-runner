@@ -32,10 +32,14 @@ Run AUTO-MAS as administrator so ok-sp can start unattended and cleanup can stop
 
 Before every attempt, including retries, the runner closes any existing ok-sp, Silver Palace launcher and game processes so a stuck session cannot carry over. It then calls `main.py -t DailyUnifiedTask --headless` and lets ok-sp launch the game through the official launcher. The daily rejects `-e`.
 
+## Footprint shortfall
+
+If ok-sp reports a footprint shortfall as the only unfinished item and no items remain unstarted, a clean exit with 部分完成 or 结果待核验 counts as 需检查 (SPRUN_SUCCESS). AUTO-MAS skips the retry regardless of energy.
+
 ## Pending results
 
 A clean exit with 完成 counts as success. For 结果待核验, the runner reads the current log's 结果统计. If 未开始 and 未完成 are both zero and the script exited cleanly, it records 需检查 in SP_Runs and emits SPRUN_SUCCESS to prevent retries. Missing counts, unfinished work and script errors keep pending records in place and report failure.
 
-On 需检查, the runner moves active `daily-pending.json`, `daily-pending-*.json` and `estate-pending.txt` files from ok-sp's configs into a new folder under Automation's `state/sp-pending/`. This clears locks for all action types without verifying their effects. Another run can repeat an action even on the same day. Archive errors appear in the log and Sheet without triggering another game run.
+On 需检查 with 结果待核验, the runner moves active `daily-pending.json`, `daily-pending-*.json` and `estate-pending.txt` files from ok-sp's configs into a new folder under Automation's `state/sp-pending/`. This clears locks for all action types without verifying their effects. Another run can repeat an action even on the same day. Archive errors appear in the log and Sheet without triggering another game run.
 
 After a normal exit or task failure, the runner stops ok-sp, the launcher and the game, even if already open before the run. The hook repeats this cleanup via `python run.py sp close` if AUTO-MAS interrupts the runner. Use a dedicated ok-sp Python environment. Generic `Launcher.exe` is matched only in known CN, Global and TapTap Silver Palace directories.

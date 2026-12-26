@@ -121,6 +121,36 @@ class SilverPalaceTests(unittest.TestCase):
             oksp.read_line(result(status), outcome)
             self.assertIn(status, outcome.error)
 
+    def test_footprint_shortfall(self):
+        prefix = result("完成").split("任务结果")[0]
+        for status, counts, review in [
+            ("结果待核验", "未开始 0 · 未完成 1", True),
+            ("部分完成", "未开始 0 · 未完成 1", True),
+            ("结果待核验", "未开始 1 · 未完成 1", False),
+            ("部分完成", "未开始 0 · 未完成 2", False),
+            ("有模块失败", "未开始 0 · 未完成 1", False),
+        ]:
+            with self.subTest(status=status, counts=counts):
+                outcome = oksp.Outcome(exit_code=0)
+                oksp.read_line(prefix + "结果统计 " + counts, outcome)
+                oksp.read_line(prefix + "结果 · 城中漫游/足迹 未完成（部分完成）：还差 50 足迹", outcome)
+                oksp.read_line(result(status), outcome)
+                with patch.object(oksp, "run_task", return_value=outcome), patch(
+                        "runner.games.sp.run.archive_pending", return_value="archived") as archive:
+                    code = run(self.settings, RunLog(None, "SPRUN", echo=False))
+                self.assertEqual(code, 0 if review else 1)
+                self.assertEqual(archive.called, review and status == "结果待核验")
+                row = self.store.add_row.call_args.args[1]
+                self.assertEqual(row[2], "需检查" if review else "失败")
+                if review:
+                    self.assertIn("足迹不足", row[4])
+
+    def test_other_partial_result_still_fails(self):
+        outcome = oksp.Outcome(counts="未开始 0 · 未完成 1")
+        oksp.read_line(result("完成").split("任务结果")[0] + "结果 · 城中漫游/足迹 未完成（部分完成）：页面识别失败", outcome)
+        oksp.read_line(result("部分完成"), outcome)
+        self.assertTrue(outcome.error)
+
     def pending_run(self, counts, exit_code=0, error=""):
         outcome = oksp.Outcome(exit_code=exit_code, error=error)
         prefix = result("完成").split("任务结果")[0]

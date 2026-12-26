@@ -19,6 +19,7 @@ LAUNCHER_PATH = r"\\(?:SilverPalaceLauncherCN|SilverPalaceLauncherGlobal|PC Game
 RESULT = re.compile(r"DailyUnifiedTask:info_set 任务结果 一键日常 · (?P<status>[^·]+) · 动作 ")
 COUNTS = "DailyUnifiedTask:info_set 结果统计 "
 CONCLUSION = "DailyUnifiedTask:info_set 结论 "
+ROAM_PARTIAL = "DailyUnifiedTask:info_set 结果 · 城中漫游/足迹 未完成（部分完成）"
 
 
 @dataclass
@@ -26,6 +27,8 @@ class Outcome(okscript.Outcome):
     counts: str = ""
     conclusion: str = ""
     needs_review: bool = False
+    short_on_footprints: bool = False
+    pending: bool = False
 
 
 def command(python: Path) -> list[str]:
@@ -38,15 +41,22 @@ def read_line(line: str, outcome: Outcome) -> str | None:
     if parsed is None:
         return None
     level, text = parsed
-    if text.startswith(COUNTS):
+    if text.startswith(ROAM_PARTIAL):
+        outcome.short_on_footprints = bool(re.search(r"还差 [1-9]\d* 足迹", text))
+    elif text.startswith(COUNTS):
         outcome.counts = text.removeprefix(COUNTS)
     elif text.startswith(CONCLUSION):
         outcome.conclusion = text.removeprefix(CONCLUSION).split("｜建议", 1)[0]
     elif result := RESULT.match(text):
         outcome.finished = True
-        if result["status"] == "结果待核验":
+        counts = set(outcome.counts.split("；", 1)[0].split(" · "))
+        outcome.pending = result["status"] == "结果待核验"
+        if (result["status"] in ("部分完成", "结果待核验")
+                and outcome.short_on_footprints and {"未开始 0", "未完成 1"} <= counts):
+            outcome.needs_review = True
+            outcome.conclusion = f"足迹不足，不重试。{outcome.conclusion}"
+        elif outcome.pending:
             # A locked item counts as skipped on retry. Judge only the remaining work.
-            counts = set(outcome.counts.split("；", 1)[0].split(" · "))
             outcome.needs_review = {"未开始 0", "未完成 0"} <= counts
             if not outcome.needs_review:
                 reason = outcome.counts or "缺少结果统计"
