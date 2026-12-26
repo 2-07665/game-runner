@@ -38,7 +38,7 @@ A daily run fails when ok-ap reports parts as 未完成或失败, so AUTO-MAS tr
 
 `plugins/` holds ok-ap plugins that are maintained here, one folder each with a `manifest.json`. Before a run, game-runner copies a folder that differs into ok-ap's `ok_import` folder, which is where ok-ap loads plugins from. Edit them here, not there.
 
-- `ok_ap_world_boss` (地图首领讨伐, class `WorldBossTask`): visits the map bosses. Set `extra_task = "WorldBossTask"`. A flying mount must be selected in the game. The 说明 column shows the number of kills and lists bosses it could not finish; the run still counts as done. The time limit is `extra_minutes` in `[ap]`, 180 unless set.
+- `ok_ap_world_boss` (地图首领讨伐, class `WorldBossTask`): visits the map bosses. Set `extra_task = "WorldBossTask"`. A flying mount must be selected in the game. The 说明 column shows the number of kills and lists bosses it could not finish; the run still counts as done.
 
 Use unlocked levels only. The Chinese client was tested through level 4. Levels 5–7 use Roman numeral OCR and still need in-game verification. Before combat the plugin reads both regions separately and verifies each requested difficulty on the map. It stops if it cannot confirm the setting. It restores changed regions on completion and attempts the same cleanup on exceptions. A forced stop or lost game connection can prevent restoration. Check the original levels in the task log if interrupted.
 

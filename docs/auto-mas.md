@@ -22,9 +22,12 @@ Add one **General** script per task. The table shows the Wuthering Waves daily t
 | --- | --- | --- | --- |
 | `ww run daily`, `stamina`, `weekly` | `logs/<task>.log` | `WWRUN_SUCCESS` / `WWRUN_FAILURE` | One AUTO-MAS user per account |
 | `ap run daily` | `logs/ap-daily.log` | `APRUN_SUCCESS` / `APRUN_FAILURE` | |
-| `ap run extra` | `logs/ap-extra.log` | same | One attempt; hard time limit a little above `extra_minutes` |
+| `ap run extra` | `logs/ap-extra.log` | same | One attempt |
 | `ap run kibo` | `logs/ap-kibo.log` | same | Hard time limit 120 minutes |
+| `sp run daily` | `logs/sp-daily.log` | `SPRUN_SUCCESS` / `SPRUN_FAILURE` | |
 | `update` | `logs/update.log` | `UPDATE_SUCCESS` / `UPDATE_FAILURE` | First in the daily queue |
+
+Set the hard time limit and log inactivity limit in AUTO-MAS for each game task. Standalone runs have no runner deadline. A forced stop can interrupt screenshots, Sheet writes and config restoration. Enable the after-task hook for each user.
 
 ## Accounts
 
@@ -41,7 +44,7 @@ If the line is missing, the run fails at once and says so.
 python run.py update
 ```
 
-Moves ok-ww and ok-ap, as named in `settings.toml`, to their newest stable release tag and syncs their packages with uv. On a failure it goes back to the version before.
+Moves ok-ww, ok-ap and ok-sp, as named in `settings.toml`, to their newest stable release tag and syncs their packages with uv. On a failure it goes back to the version before.
 `[update]` in `settings.toml` can keep a script on one version or leave it alone; `settings.example.toml` shows how.
 Put it first in the daily queue, so the games run on the new version.
 
@@ -51,6 +54,6 @@ Put it first in the daily queue, so the games run on the new version.
 
 | File | Use |
 | --- | --- |
-| `Close-WutheringWaves.ps1`, `Close-AzurPromilia.ps1` | After-task hook of each user: nothing stays open, also when AUTO-MAS stopped a run at a time limit |
+| `Close-WutheringWaves.ps1`, `Close-AzurPromilia.ps1`, `Close-SilverPalace.ps1` | After-task hook of each user: nothing stays open, also when AUTO-MAS stopped a run at a time limit |
 | `Heartbeat-Queue<N>-Start.ps1`, `-End.ps1` | Before and after a queue: ping [Healthchecks](https://healthchecks.io). Copy `heartbeat-urls.example.psd1` to `heartbeat-urls.psd1` and fill in the URLs |
 | `Start-Snowbreak.ps1`, `Close-Snowbreak.ps1` | Start Snowbreak through Steam and wait for its window; close it afterwards. For a script AUTO-MAS runs itself |

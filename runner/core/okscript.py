@@ -40,10 +40,10 @@ def parse_line(line: str) -> tuple[str, str] | None:
 
 
 def follow(command: list[str], cwd: Path, logs_dir: Path, console_log: Path, read_line: Callable[[str], str | None],
-           outcome: Outcome, timeout: float, log: Callable[[str], None], progress: Progress, *,
+           outcome: Outcome, log: Callable[[str], None], progress: Progress, *,
            env: dict[str, str] | None = None, on_failure: Callable[[], None] | None = None,
            name: str = "the script") -> Outcome:
-    """Start the script, relay its log, stop it on an error or at the time limit. Never raises for task failures.
+    """Start the script, relay its log, stop it on an error. AUTO-MAS limits runtime. Never raises for task failures.
 
     ``read_line`` updates ``outcome`` from one log line and returns the text to relay, if any.
     ``on_failure`` runs while the game is still on screen, before anything is closed.
@@ -53,7 +53,6 @@ def follow(command: list[str], cwd: Path, logs_dir: Path, console_log: Path, rea
     with console_log.open("w", encoding="utf-8", errors="replace") as console:
         process = subprocess.Popen(command, cwd=str(cwd), stdout=console, env=env,
                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        deadline = time.monotonic() + timeout
         stop_at: float | None = None
         last_relayed = ""
         try:
@@ -69,9 +68,6 @@ def follow(command: list[str], cwd: Path, logs_dir: Path, console_log: Path, rea
                 if outcome.error and stop_at is None:
                     stop_at = now + ERROR_GRACE_SECONDS
                 if stop_at is not None and now >= stop_at:
-                    break
-                if now >= deadline:
-                    outcome.error = f"timed out after {timeout / 60:g} minutes"
                     break
                 if note := progress.poll(now):
                     log(note)

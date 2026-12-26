@@ -23,7 +23,6 @@ from . import gamewin
 from .settings import Account
 
 GAME_PROCESSES = ("Wuthering Waves.exe", "Client-Win64-Shipping.exe")
-TIMEOUTS = {"daily": 40 * 60, "stamina": 20 * 60, "weekly": 40 * 60}  # seconds, whole attempt
 
 # Log lines we react to. They are listed in docs/maintaining.md.
 TASK_STOPPED = okscript.TASK_STOPPED
@@ -199,7 +198,7 @@ def start_game(account: Account, log: Callable[[str], None], progress: Progress,
     return reason
 
 
-def run_task(okww_path: Path, account: Account, task: str, timeout: float, log: Callable[[str], None],
+def run_task(okww_path: Path, account: Account, task: str, log: Callable[[str], None],
              console_log: Path, progress: Progress | None = None,
              on_failure: Callable[[], None] | None = None, python: str = sys.executable) -> Outcome:
     """One attempt: fresh game, one ok-ww task, clean-up. Never raises for task failures.
@@ -228,7 +227,7 @@ def run_task(okww_path: Path, account: Account, task: str, timeout: float, log: 
 
     log(f"starting ok-ww task {task}")
     okscript.follow(okww_command(task, python), okww_path, okww_path / "logs", console_log,
-                    lambda line: read_line(line, outcome), outcome, timeout, log, progress,
+                    lambda line: read_line(line, outcome), outcome, log, progress,
                     env=okww_environment(), on_failure=failed, name="ok-ww")
     kill_game()
     return outcome

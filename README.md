@@ -9,6 +9,7 @@ game-runner does one job per call: read the switches, decide, run the task, chec
 | --- | --- | --- | --- |
 | Wuthering Waves (`ww`) | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) | daily, stamina, weekly; CN and global accounts | [docs/wuthering-waves.md](docs/wuthering-waves.md) |
 | Azur Promilia (`ap`) | [ok-ap](https://github.com/longer-sausage/ok-ap), [AzurPromilia-AutoPilot](https://github.com/xeKapw/AzurPromilia-AutoPilot) | daily, world bosses (our own plugin), special kibo scan | [docs/azur-promilia.md](docs/azur-promilia.md) |
+| Silver Palace (`sp`) | [ok-sp](https://github.com/Xicheng-Z/ok-sp) | daily with Sheet switches | [docs/silver-palace.md](docs/silver-palace.md) |
 
 ```
 python run.py ww run daily

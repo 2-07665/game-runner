@@ -126,14 +126,13 @@ def run(settings: Settings, account: Account, mode: str, log: RunLog, *, dry_run
         say("game command: " + " ".join(okww.game_command(account)))
         say("then wait for the game window (clicking 重试 on a network-error box), then start ok-ww")
         say(f"ok-ww command (in {settings.okww_path}): " + " ".join(okww.okww_command(task, python)))
-        say(f"time limit: {okww.TIMEOUTS[mode] // 60} minutes")
         return log.finish(True, "dry run, nothing was started or written")
 
     stamp = report.started.strftime("%Y%m%d-%H%M%S")
     shot = settings.root / "screenshots" / f"{account.name}-{mode}-{stamp}.png"
     with changes:
         outcome = okww.run_task(
-            settings.okww_path, account, task, okww.TIMEOUTS[mode], say,
+            settings.okww_path, account, task, say,
             settings.log_dir / f"{account.name}-{mode}.console.log",
             on_failure=lambda: say(f"screenshot saved: {shot}") if okww.save_screenshot(shot) else None,
             python=python,

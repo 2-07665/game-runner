@@ -135,7 +135,7 @@ class OkwwLogTests(unittest.TestCase):
         self.assertEqual(judge("weekly", outcome)[0], "failure")  # weekly needs the Garden line
         outcome.warnings.append("NightmareNestTask Failed")
         self.assertEqual(judge("daily", outcome)[0], "needs review")
-        outcome.error = "timed out after 40 minutes"
+        outcome.error = "ok-ww task stopped with an exception"
         self.assertEqual(judge("daily", outcome)[0], "failure")
 
     def test_stamina_trail_ends_with_what_was_left(self):

@@ -30,12 +30,10 @@ OKAP_TASK_LINE = re.compile(r" TaskExecutor (?:%s|ui_mixin):" % OKAP_LOGIN_TASK)
 OKAP_DONE = "Page arrived: page_main"
 OKAP_QUIET = 30
 OKAP_ERROR = re.compile("以下任务未完成或失败|exception stopped|Start task failed")
-OKAP_TIMEOUT = 15 * 60
 
 APAP_PORT = 8776
 APAP_START_TIMEOUT = 90
 GATES_TIMEOUT = 180
-PATROL_TIMEOUT = 110 * 60           # AUTO-MAS cuts the script off at 120 minutes
 POLL = 15
 IDLE_POLLS = 4                      # engine counted as finished after this many idle polls in a row
 # A map with a result from this patrol counts as done, also when APAP reports skipped routes or a
@@ -160,7 +158,7 @@ def login_with_okap():
     last_beat = started
     last_line, last_line_at, worked = "", started, False
     try:
-        while time.time() - started < OKAP_TIMEOUT:
+        while True:
             time.sleep(5)
             if os.path.exists(OKAP_LOG):
                 size = os.path.getsize(OKAP_LOG)
@@ -187,8 +185,6 @@ def login_with_okap():
             if time.time() - last_beat > 60:
                 log("waiting for ok-ap")
                 last_beat = time.time()
-        else:
-            raise Failure("ok-ap did not finish within 15 minutes")
     finally:
         stop_okap(process)
     time.sleep(3)
@@ -311,7 +307,7 @@ def patrol(api, maps):
     seen_running = False
     all_done_at = None
     last_beat = started
-    while time.time() - started < PATROL_TIMEOUT:
+    while True:
         time.sleep(POLL)
         snapshot = api.get("/api/snapshot").get("snapshot") or {}
         if snapshot.get("boot_error"):
@@ -340,7 +336,6 @@ def patrol(api, maps):
         if time.time() - last_beat > 60:
             log(f"patrol running, {minutes} min")
             last_beat = time.time()
-    raise Failure("patrol did not finish in time")
 
 
 def finds_of_run(data, run_id):

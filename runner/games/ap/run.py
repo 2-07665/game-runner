@@ -79,17 +79,15 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
     changes = ConfigOverlay(configs, backup_dir, config.changes, backup_only=home_files)
     for name in plugins.sync(ROOT / "plugins", settings.okap_path, dry_run):
         say(f"{'would copy' if dry_run else 'copied'} our plugin {name} into ok-ap's ok_import")
-    timeout = settings.extra_minutes * 60 if mode == "extra" else okap.TIMEOUTS[mode]
     if dry_run:
         for line in changes.preview() or ["no config changes"]:
             say(f"overlay: {line}")
         say(f"ok-ap command (in {settings.okap_path}): " + " ".join(okap.command(settings.okap_python, task)))
-        say(f"time limit: {timeout // 60} minutes")
         return log.finish(True, "dry run, nothing was started or written")
     shot = settings.root / "screenshots" / f"ap-{mode}-{started.strftime('%Y%m%d-%H%M%S')}.png"
     with changes:
         outcome = okap.run_task(
-            settings.okap_path, settings.okap_python, task, timeout, say,
+            settings.okap_path, settings.okap_python, task, say,
             settings.log_dir / f"ap-{mode}.console.log",
             on_failure=lambda: say(f"screenshot saved: {shot}") if save_screenshot(shot) else None,
         )

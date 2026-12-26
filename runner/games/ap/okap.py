@@ -17,7 +17,6 @@ from ...core.progress import Progress
 
 GAME_PROCESSES = ("AzurPromilia.exe", "AzurPromiliaJP.exe")
 TASKS = {"daily": "DailyTask"}  # mode -> ok-ap task class; "extra" comes from settings
-TIMEOUTS = {"daily": 25 * 60}  # seconds, whole attempt; extra has extra_minutes in settings, kibo its own limits
 
 # Log lines we react to. They are listed in docs/maintaining.md.
 START_FAILED = ("waiting for game to start timed out", "do_start exception")
@@ -71,14 +70,14 @@ def close_all(python: Path) -> None:
     kill_images(GAME_PROCESSES)
 
 
-def run_task(okap_path: Path, python: Path, task: str, timeout: float, log: Callable[[str], None],
+def run_task(okap_path: Path, python: Path, task: str, log: Callable[[str], None],
              console_log: Path, on_failure: Callable[[], None] | None = None) -> Outcome:
     """One attempt: clean start, one ok-ap task, clean-up. Never raises for task failures."""
     outcome = Outcome()
     close_all(python)  # a game left half-way by an earlier attempt makes the next one fail
     log(f"starting ok-ap task {task}")
     okscript.follow(command(python, task), okap_path, okap_path / "logs", console_log,
-                    lambda line: read_line(line, outcome), outcome, timeout, log, Progress(GAME_PROCESSES[0]),
+                    lambda line: read_line(line, outcome), outcome, log, Progress(GAME_PROCESSES[0]),
                     on_failure=on_failure, name="ok-ap")
     close_all(python)
     return outcome

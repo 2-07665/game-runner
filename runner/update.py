@@ -11,7 +11,7 @@ A stable release is a git tag like v3.8.28 (no -beta or other suffix).
     ok-ww = "v3.8.27"   stay on exactly this release, e.g. when a newer one is broken
     ok-ww = "hold"      do not touch the checkout at all
 The last log line is UPDATE_SUCCESS or UPDATE_FAILURE, written once.
-Nothing inside the scripts is edited: only git checkout and uv sync.
+Only the checkout and its dedicated virtual environment are updated.
 """
 import argparse
 import os
@@ -25,7 +25,7 @@ from .core.runlog import RunLog
 
 TAG = "UPDATE"
 # name in [update] -> (game table in settings.toml, key of the checkout folder)
-PROJECTS = {"ok-ww": ("ww", "okww_path"), "ok-ap": ("ap", "okap_path")}
+PROJECTS = {"ok-ww": ("ww", "okww_path"), "ok-ap": ("ap", "okap_path"), "ok-sp": ("sp", "oksp_path")}
 
 log = print  # replaced by the run's log in main()
 
@@ -75,17 +75,24 @@ def newest_stable(tags):
     return max(stable, key=version_key) if stable else None
 
 
-def sync_dependencies(uv, path, git):
+def sync_dependencies(name, uv, path, git):
     # An exact sync: packages the project does not ask for are removed from its .venv.
     # Nothing else may live there (game-runner has its own .venv).
-    # --frozen when the project ships its uv.lock: use it as is, leave the checkout clean.
-    command = [uv, "sync"]
-    if run([git, "ls-files", "uv.lock"], path, 60):
-        command.append("--frozen")
+    python = os.path.join(path, ".venv", "Scripts", "python.exe")
+    if name == "ok-sp":
+        # ok-sp pins Windows wheels and their hashes in requirements.txt.
+        if not os.path.isfile(python):
+            run([uv, "venv", "--python", "3.12", ".venv"], path, 300)
+        command = [uv, "pip", "sync", "--python", python, "--only-binary", ":all:",
+                   "--require-hashes", "requirements.txt"]
+    else:
+        command = [uv, "sync"]
+        if run([git, "ls-files", "uv.lock"], path, 60):
+            command.append("--frozen")
     run(command, path, 1800)
     # uv can report success while a package is broken (seen 2026-12-12: cv2 gone after two
     # packages that share its files were swapped). Prove the scripts' basics still import.
-    run([os.path.join(path, ".venv", "Scripts", "python.exe"), "-c", "import cv2, ok"], path, 300)
+    run([python, "-c", "import cv2, ok"], path, 300)
 
 
 def update_project(name, path, pin, git, uv, dry_run, resync=False):
@@ -123,7 +130,7 @@ def update_project(name, path, pin, git, uv, dry_run, resync=False):
             described, previous_commit[:8], target, " (pinned)" if pin else "")
     if target_commit == previous_commit and not previous_branch:
         if resync:
-            sync_dependencies(uv, path, git)
+            sync_dependencies(name, uv, path, git)
             return "already on {}, packages synced again".format(target)
         return "already on {}{}".format(target, " (pinned)" if pin else "")
 
@@ -135,12 +142,12 @@ def update_project(name, path, pin, git, uv, dry_run, resync=False):
     log("{}: {} ({}) -> {}".format(name, described, previous_commit[:8], target))
     try:
         run([git, "checkout", "--detach", target], path, 300)
-        sync_dependencies(uv, path, git)
+        sync_dependencies(name, uv, path, git)
     except UpdateError as error:
         log("{}: update failed, going back to {}: {}".format(name, described, error))
         try:
             run([git, "checkout", "--force", previous], path, 300)
-            sync_dependencies(uv, path, git)
+            sync_dependencies(name, uv, path, git)
         except UpdateError as second:
             raise UpdateError("update failed AND going back failed, fix by hand: {}".format(second))
         raise UpdateError("update to {} failed, still on {}: {}".format(target, described, error))
