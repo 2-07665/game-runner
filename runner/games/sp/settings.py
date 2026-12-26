@@ -1,6 +1,6 @@
 """Local paths and Sheet settings for Silver Palace."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ...core import settings as core
@@ -14,6 +14,7 @@ class Settings:
     sheet: core.SheetSettings = core.SheetSettings()
     config_tab: str = "SP_Config"
     runs_tab: str = "SP_Runs"
+    discord_webhook: str = field(default="", repr=False)
 
     @property
     def log_dir(self) -> Path:
@@ -32,4 +33,5 @@ def load(explicit: str | None = None) -> Settings:
                     core.resolve(path.parent, python) if python else project / ".venv" / "Scripts" / "python.exe",
                     core.sheet_settings(data, path.parent, sp),
                     str(sp.get("config_tab") or "SP_Config").strip(),
-                    str(sp.get("runs_tab") or "SP_Runs").strip())
+                    str(sp.get("runs_tab") or "SP_Runs").strip(),
+                    discord_webhook=str(sp.get("review_webhook") or "").strip())

@@ -48,6 +48,10 @@ Moves ok-ww, ok-ap and ok-sp, as named in `settings.toml`, to their newest stabl
 `[update]` in `settings.toml` can keep a script on one version or leave it alone; `settings.example.toml` shows how.
 Put it first in the daily queue, so the games run on the new version.
 
+## Discord review alerts
+
+Set `review_webhook` separately under `[ww]` and `[sp]` in the local `settings.toml`. Each game sends one message per final 需检查 verdict with the game, task, WW account when applicable, start time, duration and reason. Dry runs and other verdicts send no review alerts. Missing configuration or delivery failures are logged without retrying the game. AP's kibo webhook is independent.
+
 ## Hooks
 
 `hooks/` holds small PowerShell files for AUTO-MAS.

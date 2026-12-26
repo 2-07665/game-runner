@@ -7,6 +7,7 @@ from tempfile import mkdtemp
 from ...core.overlay import ConfigOverlay
 from ...core.process import save_screenshot
 from ...core.runlog import RunLog
+from ...core.notify import notify_review
 from ...core.sheet import SheetStore
 from . import oksp, sheet
 from .settings import Settings
@@ -44,6 +45,9 @@ def run(settings: Settings, log: RunLog, *, dry_run: bool = False, force: bool =
                 target.add_row(settings.runs_tab, row, sheet.RUNS_HEADER)
             except Exception as exc:
                 log.line(f"could not write the Sheet row: {exc}")
+            if status == "需检查":
+                notify_review(settings.discord_webhook, log, game="白银之城", task="日常", started=row[0],
+                              minutes=row[3], reason=detail.removeprefix("需检查："))
         return log.finish(status != "失败", detail or status)
 
     log.line(f"daily via ok-sp in {settings.oksp_path}")

@@ -7,6 +7,7 @@ service_account_file = "service-account.json"   # key file, placed in this folde
 
 # ---- Wuthering Waves (ok-ww) ----
 [ww]
+# review_webhook = ""  # Discord alerts for final 需检查 results
 okww_path = "C:\\path\\to\\ok-wuthering-waves"
 # okww_python = "..."   # only if ok-ww's Python is not <okww_path>\\.venv\\Scripts\\python.exe
 runs_tab = "WW_Runs"       # one results tab for all WW accounts
@@ -42,6 +43,7 @@ runs_tab = "AP_Runs"
 
 # ---- Silver Palace (ok-sp, local task settings) ----
 [sp]
+# review_webhook = ""  # Discord alerts for final 需检查 results
 oksp_path = "../ok-sp"
 config_tab = "SP_Config"
 runs_tab = "SP_Runs"

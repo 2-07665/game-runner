@@ -13,6 +13,7 @@ from typing import Callable
 
 from . import okww, overlay as overlay_mod, sheet as sheet_mod, stamina as stamina_mod
 from ...core.runlog import RunLog
+from ...core.notify import notify_review
 from .settings import Account, Settings
 from .status import Status, read_status
 from .weekly import WeeklyState, server_timezone
@@ -220,6 +221,9 @@ def _finish(settings: Settings, account: Account, store, report: Report, log: Ru
             store.add_run(settings.runs_tab, row)
         except Exception as exc:
             log.line(f"could not write the Sheet row: {exc}")
+        if report.status == "needs review":
+            notify_review(settings.discord_webhook, log, game="鸣潮", account=account.name,
+                          task=TASK_NAMES[report.mode], started=row[0], minutes=row[4], reason=report.error)
     ok = report.status in ("success", "skipped", "needs review")
     summary = "; ".join(filter(None, [report.status, report.decision if ok else report.error]))
     return log.finish(ok, summary + (" (dry run)" if dry_run else ""))

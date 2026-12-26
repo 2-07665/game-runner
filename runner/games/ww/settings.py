@@ -44,6 +44,7 @@ class Settings:
     runs_tab: str = "WW_Runs"  # one results tab for all accounts and tasks
     service_account_file: Path | None = None
     accounts: dict[str, Account] = field(default_factory=dict)
+    discord_webhook: str = field(default="", repr=False)
 
     @property
     def root(self) -> Path:
@@ -94,6 +95,7 @@ def parse(data: dict, path: Path) -> Settings:
         runs_tab=str(ww.get("runs_tab") or "WW_Runs").strip(),
         service_account_file=sheet.service_account_file,
         accounts=accounts,
+        discord_webhook=str(ww.get("review_webhook") or "").strip(),
     )
 
 
