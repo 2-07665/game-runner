@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -15,7 +16,19 @@ class LogFollower:
     def __init__(self, logs_dir: Path) -> None:
         self.logs_dir = logs_dir
         self.started = time.time()
-        self.offsets = {path: path.stat().st_size for path in self._files()}
+        self.offsets: dict[tuple[int, int] | Path, int] = {}
+        for path in self._files():
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            self.offsets[self._file_id(path, stat)] = stat.st_size
+
+    @staticmethod
+    def _file_id(path: Path, stat: os.stat_result) -> tuple[int, int] | Path:
+        # A midnight rename preserves the file ID, including on Windows.
+        # The new log at the original path gets its own offset.
+        return (stat.st_dev, stat.st_ino) if stat.st_ino else path
 
     def _files(self) -> list[Path]:
         return sorted(self.logs_dir.glob("*.log")) if self.logs_dir.is_dir() else []
@@ -25,22 +38,26 @@ class LogFollower:
             try:
                 stat = path.stat()
                 size = stat.st_size
-                if path not in self.offsets and stat.st_mtime < self.started - 2:
-                    # An old log that was renamed by rotation (ok-script.2026-12-06.log): not new text.
-                    self.offsets[path] = size
+                key = self._file_id(path, stat)
+                if key not in self.offsets and stat.st_mtime < self.started - 2:
+                    # Ignore previously unseen history that predates this run.
+                    self.offsets[key] = size
                     continue
-                start = self.offsets.get(path, 0)
-                if size < start:  # the file was rotated and started again
+                start = self.offsets.get(key, 0)
+                if size < start:  # truncated in place
                     start = 0
                 if size == start:
                     continue
                 with path.open("rb") as handle:
+                    if self._file_id(path, os.fstat(handle.fileno())) != key:
+                        # Rotation raced the open. Rescan both files on the next poll.
+                        continue
                     handle.seek(start)
                     chunk = handle.read()
             except OSError:
                 continue
             end = chunk.rfind(b"\n") + 1  # keep a half-written last line for next time
-            self.offsets[path] = start + end
+            self.offsets[key] = start + end
             yield from chunk[:end].decode("utf-8", errors="replace").splitlines()
 
 

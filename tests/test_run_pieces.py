@@ -240,6 +240,56 @@ class OkwwLogTests(unittest.TestCase):
             log.write_text("today\n", encoding="utf-8")
             self.assertEqual(list(follower.new_lines()), ["today"])
 
+    def test_midnight_rotation_keeps_unread_tail_without_replaying_recent_history(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "ok-script.log"
+            log.write_bytes(b"previous run exception stopped\n")
+            follower = okww.LogFollower(Path(folder))
+            with log.open("ab") as handle:
+                handle.write(b"current run\nlast ")
+            self.assertEqual(list(follower.new_lines()), ["current run"])
+            with log.open("ab") as handle:
+                handle.write(b"line\n")
+            log.rename(Path(folder) / "ok-script.2026-12-26.log")
+            # The replacement may already be larger than the old read offset.
+            log.write_bytes(b"new day\ncurrent run exception stopped after midnight\n")
+            self.assertEqual(list(follower.new_lines()), [
+                "last line", "new day", "current run exception stopped after midnight",
+            ])
+            self.assertEqual(list(follower.new_lines()), [])
+
+    def test_rotation_between_stat_and_open_does_not_mix_offsets(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "ok-script.log"
+            log.write_bytes(b"old\n")
+            follower = okww.LogFollower(Path(folder))
+            with log.open("ab") as handle:
+                handle.write(b"before midnight\n")
+            original_open = Path.open
+
+            def rotate_then_open(path, mode):
+                log.rename(Path(folder) / "ok-script.2026-12-26.log")
+                with original_open(log, "wb") as handle:
+                    handle.write(b"after midnight\n")
+                return original_open(path, mode)
+
+            with patch.object(Path, "open", rotate_then_open):
+                self.assertEqual(list(follower.new_lines()), [])
+            self.assertEqual(list(follower.new_lines()), ["before midnight", "after midnight"])
+
+    def test_rotation_between_polls_with_same_size_replacement(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "ok-script.log"
+            log.write_bytes(b"old\n")
+            follower = okww.LogFollower(Path(folder))
+            log.rename(Path(folder) / "ok-script.2026-12-26.log")
+            self.assertEqual(list(follower.new_lines()), [])
+            log.write_bytes(b"new\n")
+            self.assertEqual(list(follower.new_lines()), ["new"])
+            log.write_bytes(b"x\n")
+            self.assertEqual(list(follower.new_lines()), ["x"])
+
     def test_commands(self):
         from runner.games.ww.settings import Account
         account = Account(name="us", server="global", game_exe=Path("D:/G/Wuthering Waves.exe"))
