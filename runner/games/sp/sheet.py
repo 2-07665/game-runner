@@ -1,5 +1,6 @@
 """Silver Palace daily switches and run history."""
 
+import json
 from dataclasses import dataclass
 
 from ...core.overlay import Changes
@@ -14,6 +15,7 @@ TRAINING = {
 }
 
 SKIP_ONCE = "日常跳过一次"
+MAX_TARGETS = 3
 RUNS_HEADER = ["时间", "任务", "结果", "用时(分)", "说明"]
 
 
@@ -22,11 +24,10 @@ class SheetConfig:
     enabled: bool = True
     skip_once: bool = False
     training: str = ""
-    category: str = ""
-    dungeon: str = ""
+    selections: tuple[tuple[str, str], ...] = ()
 
     def training_changes(self) -> tuple[Changes, str]:
-        if not self.training and not self.category and not self.dungeon:
+        if not self.training and not self.selections:
             return {}, ""
         disabled = {"DailyUnifiedTask.json": {"自动历练": False}}
         try:
@@ -34,18 +35,42 @@ class SheetConfig:
                 return disabled, ""
         except ValueError:
             return disabled, "自动历练开关无效，本次跳过历练"
+        targets = []
+        for category, dungeon in self.selections:
+            if dungeon not in TRAINING.get(category, ()) or dungeon in targets:
+                continue
+            targets.append(dungeon)
+            if len(targets) == MAX_TARGETS:
+                break
         options = {}
-        if self.category or self.dungeon:
-            if self.dungeon not in TRAINING.get(self.category, ()):
-                return disabled, "历练类别与副本未选齐或不匹配，本次跳过历练"
-            options.update({"历练目标": self.category, self.category: self.dungeon})
+        if targets:
+            options["历练精力消耗"] = "全部消耗"
+            options["_历练全部消耗清单"] = json.dumps(
+                [{"target": name} for name in targets], ensure_ascii=False, separators=(",", ":"))
         if self.training:
             options["自动历练"] = True
-        return {"DailyUnifiedTask.json": options}, ""
+        return ({"DailyUnifiedTask.json": options} if options else {}), ""
 
 
 def parse_config(rows: list[list]) -> SheetConfig:
-    return parse_labels(rows, {
+    config = parse_labels([row[:2] for row in rows], {
         "日常任务": "enabled", SKIP_ONCE: "skip_once", "自动历练": "training",
-        "历练类别": "category", "选择副本": "dungeon",
     }, SheetConfig())
+    selections = []
+    legacy = {}
+    for row in rows:
+        if not row:
+            continue
+        label = str(row[0]).strip()
+        category = str(row[1]).strip() if len(row) > 1 else ""
+        if label in ("历练类别", "选择副本"):
+            legacy[label] = category
+        if not label.startswith("副本 "):
+            continue
+        dungeon = str(row[2]).strip() if len(row) > 2 else ""
+        if category or dungeon:
+            selections.append((category, dungeon))
+    if not selections and any(legacy.values()):
+        selections.append((legacy.get("历练类别", ""), legacy.get("选择副本", "")))
+    config.selections = tuple(selections)
+    return config

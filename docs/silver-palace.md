@@ -6,17 +6,17 @@ Copy the `[sp]` section from `settings.example.toml` to `settings.toml` and conf
 
 ## Sheet
 
-In `SP_Config`, column A holds the labels and column B holds the checkboxes and dropdowns.
+In `SP_Config`, A1:B3 holds the switches. A4:C7 holds the ordered training list for ok-sp v0.0.39.
 
 | Label | Default | Effect |
 | --- | --- | --- |
 | 日常任务 | TRUE | Uncheck to skip daily runs until enabled again. |
 | 日常跳过一次 | FALSE | Check to skip the next run. The runner clears it after skipping. |
 | 自动历练 | Local | Enable or disable training within 一键日常. |
-| 历练类别 | Local | Choose 日常筹备, 潜质探索, 行装整顿 or 手法积累. |
-| 选择副本 | Local | Pick a dungeon from the selected category. Select again after changing categories. |
 
-`SP_Lists` filters the dungeon dropdown by category. If only one selection is filled or the pair is invalid, the runner skips training and logs a warning. Leave both blank to use the local target. A blank switch keeps the local switch. The runner temporarily overrides `configs/DailyUnifiedTask.json` and restores it after the run. Energy authorization, budgets and reward multipliers stay local. 重案回顾 requires manual team setup and is excluded.
+For 副本 1 through 副本 3, select a category in B and a dungeon in C. Each dropdown uses its own filtered list in `SP_Lists`. Reselect the dungeon after changing categories. The runner ignores incomplete or mismatched rows and keeps the first three distinct valid dungeons in sheet order. With 自动历练 checked and no valid rows, it enables training using the local ok-sp plan. 重案回顾 requires manual team setup and is excluded from the dropdowns.
+
+With any selection, the runner temporarily sets 历练精力消耗 to 全部消耗 and supplies the ordered target list. ok-sp divides available energy into 30-point units, assigning extras to earlier targets. It selects reward multipliers automatically and ignores the old fixed budget. Energy authorization, reserve and potion settings stay local. Empty rows throughout keep the local plan. A blank switch keeps the local switch. The runner restores `configs/DailyUnifiedTask.json` after the run.
 
 Skips happen before process cleanup and count as success for AUTO-MAS. Use `--force` to bypass both switches without clearing a pending skip. A dry run reads the switches without writing. As with AP, unreadable settings fall back to running with local options.
 

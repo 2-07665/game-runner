@@ -4,10 +4,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 from runner.core import okscript
 from runner.core.runlog import RunLog
+from runner.core.sheet import SheetStore
 from runner.games.sp import cli, oksp, settings, sheet
 from runner.games.sp.run import run
 
@@ -39,7 +40,7 @@ class SilverPalaceTests(unittest.TestCase):
         path = configs / "DailyUnifiedTask.json"
         original = '{"自动历练": false, "允许消耗精力领奖": false, "日常筹备": "动机分析"}'
         path.write_text(original, encoding="utf-8")
-        self.store.rows.return_value += [["自动历练", True], ["历练类别", "潜质探索"], ["选择副本", "重力实验"]]
+        self.store.rows.return_value += [["自动历练", True], ["副本 1", "潜质探索", "重力实验"]]
         seen = []
 
         def fail(*args, **kwargs):
@@ -48,18 +49,51 @@ class SilverPalaceTests(unittest.TestCase):
 
         with patch.object(oksp, "close_all"), patch.object(oksp, "Progress"), patch.object(okscript, "follow", fail):
             self.assertEqual(run(self.settings, self.log), 1)
-        self.assertEqual(seen, [dict(json.loads(original), 自动历练=True, 历练目标="潜质探索", 潜质探索="重力实验")])
+        self.assertEqual(seen, [dict(json.loads(original), 自动历练=True, 历练精力消耗="全部消耗",
+                                     _历练全部消耗清单='[{"target":"重力实验"}]')])
         self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_all_energy_preserves_order_and_ignores_empty_slots(self):
+        rows = [["自动历练", True], ["顺序", "历练类别", "选择副本"], ["副本 1", "潜质探索", "重力实验"],
+                ["副本 2", "", ""], ["副本 3", "潜质探索", "燃烧实验"]]
+        changes, warning = sheet.parse_config(rows).training_changes()
+        self.assertFalse(warning)
+        options = changes["DailyUnifiedTask.json"]
+        self.assertEqual(options["历练精力消耗"], "全部消耗")
+        self.assertEqual(json.loads(options["_历练全部消耗清单"]), [{"target": "重力实验"}, {"target": "燃烧实验"}])
+        self.assertEqual(sheet.parse_config([["自动历练", True]]).training_changes(),
+                         ({"DailyUnifiedTask.json": {"自动历练": True}}, ""))
+
+    def test_training_ignores_invalid_rows_and_duplicates(self):
+        rows = [["自动历练", True], ["副本 1", "日常筹备", "动机分析"]]
+        for extra in ([["副本 2", "日常筹备", "动机分析"]], [["副本 2", "潜质探索"]],
+                      [["副本 2", "", "重力实验"]], [["副本 2", "潜质探索", "动机分析"]],
+                      [["副本 2", "潜质探索", "重力实验"], ["副本 3", "潜质探索", "燃烧实验"],
+                       ["副本 4", "潜质探索", "凝结实验"]]):
+            changes, warning = sheet.parse_config(rows + extra + [["副本 5", "日常筹备", "实战锻炼"]]).training_changes()
+            self.assertFalse(warning)
+            options = changes["DailyUnifiedTask.json"]
+            self.assertTrue(options["自动历练"])
+            expected = ["动机分析", "实战锻炼"] if len(extra) == 1 else ["动机分析", "重力实验", "燃烧实验"]
+            self.assertEqual(json.loads(options["_历练全部消耗清单"]), [{"target": name} for name in expected])
+
+    def test_duplicates_do_not_block_skip_once_reset(self):
+        book = Mock()
+        tab = book.worksheet.return_value
+        tab.get_all_values.return_value = [["日常任务", True], ["日常跳过一次", True],
+                                           ["副本 1", "日常筹备", "动机分析"], ["副本 2", "日常筹备", "动机分析"]]
+        SheetStore(book).set_value("SP_Config", "日常跳过一次", "FALSE")
+        tab.update.assert_called_once_with([["FALSE"]], "B2", value_input_option="USER_ENTERED")
 
     def test_training_switch_and_stale_dungeon(self):
         self.assertEqual(sheet.parse_config([]).training_changes(), ({}, ""))
         off = {"DailyUnifiedTask.json": {"自动历练": False}}
         rows = [["历练类别", "行装整顿"], ["选择副本", "重力实验"]]
         self.assertEqual(sheet.parse_config([["自动历练", False], *rows]).training_changes(), (off, ""))
-        for selection in (rows, rows[:1], rows[1:]):
+        for selection in (rows, rows[:1], rows[1:], [], [["副本 1", "潜质探索"], ["副本 2", "日常筹备", "重力实验"]]):
             changes, warning = sheet.parse_config([["自动历练", True], *selection]).training_changes()
-            self.assertEqual(changes, off)
-            self.assertIn("跳过历练", warning)
+            self.assertEqual(changes, {"DailyUnifiedTask.json": {"自动历练": True}})
+            self.assertFalse(warning)
 
     def test_disabled(self):
         self.store.rows.return_value = [["日常任务", False]]

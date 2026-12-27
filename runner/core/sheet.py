@@ -35,13 +35,13 @@ class Cell:
         return f"{letters}{self.row}"
 
 
-def parse_cells(rows: list[list[Any]]) -> dict[str, Cell]:
-    """Map every non-empty label to the cell on its right."""
+def parse_cells(rows: list[list[Any]], *, only: str | None = None) -> dict[str, Cell]:
+    """Map labels to adjacent cells, optionally scanning only for one switch."""
     cells: dict[str, Cell] = {}
     for row_number, row in enumerate(rows, start=1):
         for index in range(0, len(row), 2):
             label = _text(row[index])
-            if not label:
+            if not label or (only is not None and label != only):
                 continue
             if label in cells:
                 raise SheetError(f"Config 表有重复的标签: {label}")
@@ -118,7 +118,7 @@ class SheetStore:
 
     def set_value(self, tab: str, label: str, value: str) -> None:
         """Write the cell on the right of a label, e.g. to clear a skip-once switch."""
-        cells = parse_cells(self.rows(tab))
+        cells = parse_cells(self.rows(tab), only=label)
         if label not in cells:
             raise SheetError(f"Config 表没有标签: {label}")
         self._tab(tab).update([[value]], cells[label].a1, value_input_option="USER_ENTERED")
