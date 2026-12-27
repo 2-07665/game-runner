@@ -34,6 +34,7 @@ from src.route.store import RoutePose
 from src.route.task import BaseRouteTask
 
 LEVEL_NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
+LOCKED_PREVIEW = object()
 DIFFICULTIES = {
     100000: ("新芽山谷地图等级", 1),
     101000: ("弗利斯城邦地图等级", 2),
@@ -535,12 +536,12 @@ class WorldBossTask(BaseRouteTask):
         matches = [i for i, name in enumerate(names, 1) if _label(name) in values]
         if matches:
             return matches[0] if len(matches) == 1 else None
-        # Higher tiers have no verified Chinese names yet. Read the badge
-        # separately and reject partial strings, extra boxes and unknown tiers.
+        # The glow in the preview often obscures the numeral. Keep the badge
+        # as a fallback for higher tiers on the regional map.
         boxes = self.ocr(*numeral_region, frame=frame)
         if len(boxes) == 1:
             numeral = unicodedata.normalize("NFKC", boxes[0].name).strip()
-            if numeral in LEVEL_NUMERALS[len(names):]:
+            if numeral in LEVEL_NUMERALS[4:]:
                 return LEVEL_NUMERALS.index(numeral) + 1
         return None
 
@@ -552,20 +553,29 @@ class WorldBossTask(BaseRouteTask):
         if _named_box(titles, self._map_names("area", area)):
             return level
 
+    def _difficulty_actions(self, frame):
+        return self.ocr(0.38, 0.72, 0.62, 0.96, frame=frame)
+
     def _difficulty_menu(self, frame):
         level = self._difficulty_level(frame, (0.38, 0.308, 0.62, 0.38), (0.466, 0.274, 0.534, 0.324))
         if not level:
             return None
         lang = self.lang.world_boss
-        actions = self.ocr(0.38, 0.72, 0.62, 0.96, frame=frame)
+        actions = self._difficulty_actions(frame)
+        if _named_box(actions, [lang.difficulty_locked]):
+            return level, LOCKED_PREVIEW
         if button := _named_box(actions, [lang.difficulty_enable]):
             return level, button
         if _named_box(actions, [lang.difficulty_current]):
             return level, None
 
     def map_panel_visible(self, frame):
-        # Also allow the normal HUD recovery loop to close a stranded preview.
-        return super().map_panel_visible(frame) or self._difficulty_menu(frame) is not None
+        if super().map_panel_visible(frame):
+            return True
+        # A known footer is enough to leave a preview, never to activate it.
+        lang = self.lang.world_boss
+        labels = [lang.difficulty_enable, lang.difficulty_current, lang.difficulty_locked]
+        return _named_box(self._difficulty_actions(frame), labels) is not None
 
     def _open_difficulty(self, area):
         self.open_region_map(area.id)
@@ -588,13 +598,16 @@ class WorldBossTask(BaseRouteTask):
                 continue
             level = self._map_difficulty(frame, area)
             menu = None if level else self._difficulty_menu(frame)
-            state = (level, menu[0] if menu else None, bool(menu and menu[1]))
+            locked = menu is not None and menu[1] is LOCKED_PREVIEW
+            state = (level, menu[0] if menu else None, bool(menu and menu[1]), locked)
             if state != last:
                 last = state
                 continue
             if level == goal:
                 self.log_info(f"{area.name}地图等级已确认 {goal}")
                 return
+            if locked:
+                raise MapLockedError(f"{area.name}地图等级 {menu[0]} 尚未解锁，无法设置为 {goal}")
             if self.active_time() < next_input:
                 continue
             h, w = frame.shape[:2]

@@ -1,6 +1,9 @@
 {
     "difficulty_names": {
-        "zh_CN": {"terms": ["初之星溯", "启之星泉", "跃之星涌", "莹之星洄"]}
+        "zh_CN": {"terms": ["初之星溯", "启之星泉", "跃之星涌", "莹之星洄", "灵之星流", "幽之星洋", "恒之星渊"]}
+    },
+    "difficulty_locked": {
+        "zh_CN": {"string": "推进主线及提高星识等级，可解锁更高地图等级"}
     },
     "difficulty_current": {
         "zh_CN": {"string": "当前地图等级"}

@@ -1,6 +1,7 @@
 """Run from ok-ap with uv run python -B ../Automation/tests/test_world_boss.py."""
 
 import csv
+import json
 import sys
 import tempfile
 import unittest
@@ -23,12 +24,47 @@ class BossTests(unittest.TestCase):
         self.task.active_time.return_value = 10
         self.task._report.row = {}
         self.target = next(b for b in wb.boss_targets() if b.marker.id == 1001014)
-        for name in ("_visit", "_check_special"):
+        lang = Path(wb.__file__).parent / "assets/lang/world_boss.json"
+        data = json.loads(lang.read_text(encoding="utf-8"))
+        from src.data.lang import LangModule
+        self.task.lang.world_boss = LangModule({k: v["zh_CN"] for k, v in data.items()}, data)
+        for name in ("_visit", "_check_special", "_difficulty_level", "_difficulty_actions"):
             setattr(self.task, name, getattr(wb.WorldBossTask, name).__get__(self.task))
+
+    def test_high_level_previews_with_unreadable_numerals(self):
+        for level, title in ((5, "灵之星流"), (6, "幽之星洋"), (7, "恒之星渊")):
+            for footer in ("当前地图等级", "启用该难度"):
+                action = SimpleNamespace(name=footer)
+                self.task.ocr.side_effect = [[SimpleNamespace(name=title)], [action]]
+                expected = action if footer == "启用该难度" else None
+                self.assertEqual(wb.WorldBossTask._difficulty_menu(self.task, Mock()), (level, expected))
+
+    def test_locked_preview_stops_before_input(self):
+        t = self.task
+        t._difficulty_menu = wb.WorldBossTask._difficulty_menu.__get__(t)
+        t.is_loading_screen.return_value = False
+        t._map_difficulty.return_value = None
+        t.loop.return_value = [Mock(), Mock()]
+        for level, title in ((6, "幽之星洋"), (7, "恒之星渊")):
+            locked = SimpleNamespace(name="推进主线及提高星识等级，可解锁更高地图等级")
+            t.ocr.side_effect = [[SimpleNamespace(name=title)], [locked]] * 2
+            with self.assertRaisesRegex(wb.MapLockedError, f"{level} 尚未解锁"):
+                wb.WorldBossTask._set_difficulty(t, wb.map_catalog()[100000], level)
+        t.click.assert_not_called()
+        t.send_key.assert_not_called()
+
+    def test_unknown_preview_can_only_be_closed(self):
+        task = object.__new__(wb.WorldBossTask)
+        task.lang = self.task.lang
+        footer = [SimpleNamespace(name="当前地图等级")]
+        with patch.object(wb.BaseRouteTask, "map_panel_visible", return_value=False), \
+                patch.object(wb.WorldBossTask, "ocr", side_effect=[[], [], footer, []]):
+            self.assertIsNone(task._difficulty_menu(Mock()))
+            self.assertTrue(task.map_panel_visible(Mock()))
+            self.assertFalse(task.map_panel_visible(Mock()))
 
     def test_higher_difficulty_badges_and_ambiguous_ocr(self):
         t = self.task
-        t.lang.world_boss.difficulty_names = ["初之星溯", "启之星泉", "跃之星涌", "莹之星洄"]
         for labels, expected in [(["V"], 5), (["Ⅵ"], 6), (["VII"], 7), (["VIII"], None),
                                  (["VI", "I"], None), ([], None), (["Lv.70"], None)]:
             with self.subTest(labels=labels):
