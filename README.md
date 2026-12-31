@@ -8,7 +8,7 @@ game-runner does one job per call: read the switches, decide, run the task, chec
 | Game | Script | Tasks | Page |
 | --- | --- | --- | --- |
 | Wuthering Waves (`ww`) | [ok-ww](https://github.com/ok-oldking/ok-wuthering-waves) | daily, stamina, weekly; CN and global accounts | [docs/wuthering-waves.md](docs/wuthering-waves.md) |
-| Azur Promilia (`ap`) | [ok-ap](https://github.com/longer-sausage/ok-ap), [AzurPromilia-AutoPilot](https://github.com/xeKapw/AzurPromilia-AutoPilot) | daily, world bosses (our own plugin), special kibo scan | [docs/azur-promilia.md](docs/azur-promilia.md) |
+| Azur Promilia (`ap`) | [ok-ap](https://github.com/longer-sausage/ok-ap), [APAP-NEXT](https://github.com/xeKapw/AzurPromilia-AutoPilot) | daily, world bosses (our own plugin), APAP-NEXT workflows | [docs/azur-promilia.md](docs/azur-promilia.md) |
 | Silver Palace (`sp`) | [ok-sp](https://github.com/Xicheng-Z/ok-sp) | daily with Sheet switches | [docs/silver-palace.md](docs/silver-palace.md) |
 
 ```
@@ -26,7 +26,7 @@ Every run command takes `--dry-run`, which shows what it would do and starts not
 - [Setup](docs/setup.md): what you need, the Python environment, `settings.toml`
 - [AUTO-MAS](docs/auto-mas.md): the script fields, accounts, script updates, hooks
 - [Wuthering Waves](docs/wuthering-waves.md): the Sheet tabs, what each task decides, when a run fails
-- [Azur Promilia](docs/azur-promilia.md): the Sheet tab, our ok-ap plugins, the kibo scan
+- [Azur Promilia](docs/azur-promilia.md): the Sheet tab, our ok-ap plugins, APAP-NEXT workflows
 - [Maintaining](docs/maintaining.md): code map, contracts, log lines the runner depends on, adding a game
 
 All settings for one machine are in `settings.toml`, with a section per game; `settings.example.toml` shows it. That file and the Google key file hold secrets and are ignored by git.

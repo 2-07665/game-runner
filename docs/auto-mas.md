@@ -23,7 +23,7 @@ Add one **General** script per task. The table shows the Wuthering Waves daily t
 | `ww run daily`, `stamina`, `weekly` | `logs/<task>.log` | `WWRUN_SUCCESS` / `WWRUN_FAILURE` | One AUTO-MAS user per account |
 | `ap run daily` | `logs/ap-daily.log` | `APRUN_SUCCESS` / `APRUN_FAILURE` | |
 | `ap run extra` | `logs/ap-extra.log` | same | One attempt |
-| `ap run kibo` | `logs/ap-kibo.log` | same | Hard time limit 120 minutes |
+| `ap run apap` | `logs/ap-apap.log` | same | Hard time limit 120 minutes |
 | `sp run daily` | `logs/sp-daily.log` | `SPRUN_SUCCESS` / `SPRUN_FAILURE` | |
 | `update` | `logs/update.log` | `UPDATE_SUCCESS` / `UPDATE_FAILURE` | First in the daily queue |
 
@@ -50,7 +50,7 @@ Put it first in the daily queue, so the games run on the new version.
 
 ## Discord review alerts
 
-Set `review_webhook` separately under `[ww]` and `[sp]` in the local `settings.toml`. Each game sends one message per final 需检查 verdict with the game, task, WW account when applicable, start time, duration and reason. Dry runs and other verdicts send no review alerts. Missing configuration or delivery failures are logged without retrying the game. AP's kibo webhook is independent.
+Set `review_webhook` separately under `[ww]` and `[sp]` in the local `settings.toml`. Each game sends one message per final 需检查 verdict with the game, task, WW account when applicable, start time, duration and reason. Dry runs and other verdicts send no review alerts. Missing configuration or delivery failures are logged without retrying the game. APAP-NEXT reports are set up in APAP-NEXT itself.
 
 ## Hooks
 

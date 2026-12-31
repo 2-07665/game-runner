@@ -1,4 +1,4 @@
-"""``run <daily|extra|kibo>``: one ok-ap task, or the special kibo scan.
+"""``run <daily|extra|apap>``: one ok-ap task, or an APAP-NEXT workflow.
 
 Steps: Sheet switches and options -> config overlay -> ok-ap (it starts the game) ->
 verdict from ok-ap's log -> Sheet row -> final line.
@@ -14,15 +14,15 @@ from ...core.process import save_screenshot
 from ...core.runlog import RunLog
 from ...core.sheet import SheetStore
 from ... import ROOT
-from . import kibo, okap, plugins, sheet as sheet_mod
+from . import apap, okap, plugins, sheet as sheet_mod
 from .settings import Settings
 
-TASK_NAMES = {"daily": "日常", "extra": "锄大地", "kibo": "奇波巡游"}
+TASK_NAMES = {"daily": "日常", "extra": "锄大地", "apap": "APAP工作流"}
 STATUS_NAMES = {"success": "成功", "skipped": "跳过", "failure": "失败"}
 
 
 def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, force: bool = False,
-        report_only: bool = False, now: Callable[[], dt.datetime] = lambda: dt.datetime.now().astimezone()) -> int:
+        now: Callable[[], dt.datetime] = lambda: dt.datetime.now().astimezone()) -> int:
     started, say, notes = now(), log.line, []
     say(f"{'DRY RUN: ' if dry_run else ''}{mode}")
     backup_dir = settings.state_dir / "ap-overlay-backup"
@@ -66,8 +66,8 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
         return finish("skipped")
 
     # 2. The task.
-    if mode == "kibo":
-        return _kibo(settings, say, finish, log, dry_run, report_only)
+    if mode == "apap":
+        return _apap(settings, say, finish, log, dry_run)
     task = okap.TASKS.get(mode) or settings.extra_task
     if not task:
         return finish("failure", "set extra_task in settings.toml [ap] (the class name of the ok-ap task)")
@@ -101,20 +101,35 @@ def run(settings: Settings, mode: str, log: RunLog, *, dry_run: bool = False, fo
     return finish(status, problem)
 
 
-def _kibo(settings: Settings, say, finish, log: RunLog, dry_run: bool, report_only: bool) -> int:
-    """The special kibo scan: ok-ap logs in, AutoPilot patrols, finds go to Discord."""
-    if settings.apap_path is None or not (settings.apap_path / "APAP-实机.exe").is_file():
-        return finish("failure", "AutoPilot was not found; set apap_path in settings.toml [ap]")
+def _apap(settings: Settings, say, finish, log: RunLog, dry_run: bool) -> int:
+    """ok-ap logs in, APAP-NEXT runs the saved workflow and sends its own report."""
+    if settings.apap_path is None or not (settings.apap_path / apap.EXE).is_file():
+        return finish("failure", f"{apap.EXE} was not found; set apap_path in settings.toml [ap]")
+    if not settings.apap_workflow:
+        return finish("failure", "set apap_workflow in settings.toml [ap] (the name of a workflow saved in APAP-NEXT)")
+    result = settings.state_dir / "apap-result.json"
     if dry_run:
-        say(f"would log in with ok-ap ({kibo.OKAP_LOGIN_TASK}), then start AutoPilot in {settings.apap_path}")
-        say("Discord webhook: " + ("set" if settings.kibo.get("discord_webhook") else "not set, no message would be sent"))
+        say(f"would log in with ok-ap ({okap.LOGIN_TASK}), then run: "
+            + " ".join(apap.command(settings.apap_path, settings.apap_workflow, result)))
         return log.finish(True, "dry run, nothing was started or written")
-    kibo.configure(settings.okap_path, settings.okap_python, settings.apap_path, settings.root / "kibo", settings.kibo, say)
-    if report_only:
-        ok, summary = kibo.report_only()
-        return log.finish(ok, summary)
-    ok, summary = kibo.scan()
-    return finish("success", summary) if ok else finish("failure", summary)
+    close_all(settings)
+    try:
+        problem = okap.login(settings.okap_path, settings.okap_python, say)
+        ok, summary = (False, f"登录失败: {problem}") if problem else apap.run_workflow(
+            settings.apap_path, settings.apap_workflow, result, say)
+        if not ok:
+            shot = settings.root / "screenshots" / f"ap-apap-{dt.datetime.now():%Y%m%d-%H%M%S}.png"
+            if save_screenshot(shot):
+                say(f"screenshot saved: {shot}")
+    finally:
+        close_all(settings)
+    return finish("success" if ok else "failure", summary)
+
+
+def close_all(settings: Settings) -> None:
+    """Nothing may stay open: APAP-NEXT, ok-ap, the game."""
+    apap.close()
+    okap.close_all(settings.okap_python)
 
 
 def judge(outcome: okap.Outcome) -> tuple[str, str]:

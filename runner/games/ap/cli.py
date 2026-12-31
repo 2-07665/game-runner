@@ -8,10 +8,9 @@ import sys
 from ...core.runlog import RunLog
 from ...core.settings import SettingsError
 from ...core.sheet import SheetStore, parse_cells
-from ...core.process import run_quiet
-from . import TAG, okap, run as run_mod, settings as settings_mod, sheet as sheet_mod
+from . import TAG, apap, run as run_mod, settings as settings_mod, sheet as sheet_mod
 
-MODES = ("daily", "extra", "kibo")
+MODES = ("daily", "extra", "apap")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,10 +24,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("mode", choices=MODES)
     p.add_argument("--dry-run", action="store_true", help="decide and print; start and write nothing")
     p.add_argument("--force", action="store_true", help="run even if the Sheet says skip")
-    p.add_argument("--report-only", action="store_true",
-                   help="kibo only: no game, send the report of the patrols AutoPilot has saved, as a test")
     p.set_defaults(handler=cmd_run)
-    p = commands.add_parser("close", help="close the game, ok-ap and AutoPilot (for an AUTO-MAS after-task hook)")
+    p = commands.add_parser("close", help="close the game, ok-ap and APAP-NEXT (for an AUTO-MAS after-task hook)")
     p.set_defaults(handler=cmd_close)
     p = commands.add_parser("check", help="verify the setup; creates the empty log files AUTO-MAS asks for")
     p.set_defaults(handler=cmd_check)
@@ -44,8 +41,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     settings = settings_mod.load(args.settings)
     log = RunLog(None if args.dry_run else settings.log_dir / f"ap-{args.mode}.log", TAG)
     try:
-        return run_mod.run(settings, args.mode, log, dry_run=args.dry_run, force=args.force,
-                           report_only=args.report_only and args.mode == "kibo")
+        return run_mod.run(settings, args.mode, log, dry_run=args.dry_run, force=args.force)
     except BaseException as exc:  # the final line must be written whatever happens
         if log.finished:
             raise
@@ -56,9 +52,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_close(args: argparse.Namespace) -> int:
-    settings = settings_mod.load(args.settings)
-    run_quiet(["taskkill", "/F", "/IM", "APAP-实机.exe"])
-    okap.close_all(settings.okap_python)
+    run_mod.close_all(settings_mod.load(args.settings))
     return 0
 
 
@@ -74,9 +68,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     report((settings.okap_path / "main.py").is_file(), "ok-ap", str(settings.okap_path))
     report(settings.okap_python.is_file(), "ok-ap python", str(settings.okap_python))
     if settings.apap_path is not None:
-        report((settings.apap_path / "APAP-实机.exe").is_file(), "AutoPilot", str(settings.apap_path))
-        print(f"{'OK  ' if settings.kibo.get('discord_webhook') else 'NOTE'} kibo discord_webhook: "
-              + ("set" if settings.kibo.get("discord_webhook") else "not set; finds are only logged"))
+        report((settings.apap_path / apap.EXE).is_file(), "APAP-NEXT", str(settings.apap_path))
+        report(bool(settings.apap_workflow), "apap_workflow", settings.apap_workflow or "not set")
     for file in sorted({file for _, (file, _, _) in sheet_mod.DAILY_OPTIONS.items()}):
         found = (settings.okap_path / "configs" / file).is_file()
         report(found, f"ok-ap configs/{file}", "found" if found else "missing; open ok-ap once so it writes its config files")

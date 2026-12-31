@@ -15,7 +15,7 @@ __pycache__/
 .venv/
 
 
-# Kibo scan: report pictures and the icon archive
+# Icon archive left by the kibo scan of earlier versions
 kibo/
 
 # Healthchecks ping URLs

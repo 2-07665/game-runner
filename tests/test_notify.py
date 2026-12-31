@@ -23,8 +23,6 @@ okww_path = '.'
 review_webhook = 'https://example.invalid/ww'
 [ww.accounts.cn]
 server = 'cn'
-[ap.kibo]
-discord_webhook = 'https://example.invalid/kibo'
 [sp]
 review_webhook = 'https://example.invalid/private-token'
 oksp_path = '.'
@@ -66,7 +64,7 @@ oksp_python = '{sys.executable}'
         self.assertNotIn("private-token", lines)
         self.assertIn("TEST_SUCCESS", lines)
 
-    def test_no_fallback_to_kibo(self):
+    def test_missing_webhook_is_empty(self):
         data = self.config.read_text(encoding="utf-8").replace("review_webhook =", "unused =")
         self.config.write_text(data, encoding="utf-8")
         self.assertEqual(ww_settings.load(self.config).discord_webhook, "")

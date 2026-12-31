@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from ...core import settings as core
@@ -19,8 +19,8 @@ class Settings:
     config_tab: str = "AP_Config"
     runs_tab: str = "AP_Runs"
     extra_task: str = ""  # class name of the ok-ap task that ``run extra`` starts
-    apap_path: Path | None = None  # the AzurPromilia-AutoPilot folder, for ``run kibo``
-    kibo: dict = field(default_factory=dict)  # discord_webhook, notify_when_empty
+    apap_path: Path | None = None  # the APAP-NEXT folder, for ``run apap``
+    apap_workflow: str = ""  # the workflow saved in APAP-NEXT that ``run apap`` starts
 
     @property
     def root(self) -> Path:
@@ -56,5 +56,5 @@ def parse(data: dict, path: Path) -> Settings:
         runs_tab=str(ap.get("runs_tab") or "AP_Runs").strip(),
         extra_task=str(ap.get("extra_task") or "").strip(),
         apap_path=core.resolve(root, str(ap["apap_path"]).strip()) if ap.get("apap_path") else None,
-        kibo=dict(ap.get("kibo") or {}),
+        apap_workflow=str(ap.get("apap_workflow") or "").strip(),
     )

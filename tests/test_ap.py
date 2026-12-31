@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -9,7 +10,7 @@ from unittest import mock
 from runner.core.progress import Progress, Sample
 from runner.core.runlog import RunLog
 from runner.core.sheet import SheetError
-from runner.games.ap import okap, run as run_mod, settings as settings_mod
+from runner.games.ap import apap, okap, run as run_mod, settings as settings_mod
 from runner.games.ap.sheet import known_labels, parse_config
 
 LINE = "2026-12-18 06:24:16,983 {level} TaskExecutor {text}"
@@ -210,23 +211,79 @@ class WholeRunTests(unittest.TestCase):
         self.assertTrue(any("ok:args -t MyTask -e" in line for line in lines))
 
 
-class KiboAndUpdateTests(unittest.TestCase):
-    def test_kibo_needs_autopilot(self):
+FAKE_APAP = """#!{python}
+import json, pathlib, sys
+assert sys.argv[1:4] == ["--run", "巡游", "--exit"]
+pathlib.Path(sys.argv[5]).write_text(json.dumps({result}), encoding="utf-8")
+"""
+
+
+@unittest.skipIf(sys.platform == "win32", "the stand-in APAP-NEXT is a script")
+class WorkflowRunTests(unittest.TestCase):
+    def run_with(self, okap_lines, result):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "logs").mkdir()
+            (root / "configs").mkdir()
+            (root / "configs" / "DailyTask.json").write_text('{"家园每日": true}', encoding="utf-8")
+            (root / "main.py").write_text(FAKE_OKAP.replace("MODE", okap_lines), encoding="utf-8")
+            exe = root / apap.EXE
+            exe.write_text(FAKE_APAP.format(python=sys.executable, result=repr(result)), encoding="utf-8")
+            exe.chmod(0o755)
+            settings = settings_mod.parse({"ap": {"okap_path": folder, "okap_python": sys.executable, "apap_path": folder,
+                                                  "apap_workflow": "巡游"}}, root / "settings.toml")
+            log = RunLog(root / "ap.log", "APRUN", echo=False)
+            started, popen = [], subprocess.Popen
+
+            def start(*args, **kwargs):
+                started.append(popen(*args, **kwargs))
+                return started[-1]
+
+            quiet = lambda image: Progress(sample=lambda: Sample(False))
+            with mock.patch.object(okap, "Progress", quiet), mock.patch.object(apap, "Progress", quiet), \
+                    mock.patch.object(okap, "kill_python", lambda python: started and started[0].kill()), \
+                    mock.patch.object(okap, "kill_images"), mock.patch.object(apap, "kill_images"), \
+                    mock.patch.object(okap, "LOGIN_QUIET_SECONDS", 1), \
+                    mock.patch.object(subprocess, "Popen", start), \
+                    mock.patch.object(run_mod, "save_screenshot", return_value=False), \
+                    mock.patch.object(run_mod, "_open", side_effect=SheetError("offline")):
+                code = run_mod.run(settings, "apap", log)
+            return code, len(started), (root / "ap.log").read_text(encoding="utf-8").splitlines()[-1]
+
+    LOGGED_IN = '''
+say("ClaimDailyTask:info_set current task in main esc=True")
+say("ui_mixin:Page arrived: page_main")
+import time; time.sleep(60)'''
+
+    def test_login_then_workflow(self):
+        code, started, last = self.run_with(self.LOGGED_IN, {"status": "done", "succeeded": 9})
+        self.assertEqual((code, started), (0, 2))
+        self.assertIn("完成 9，失败 0，跳过 0", last)
+
+    def test_failed_login_starts_no_workflow(self):
+        code, started, last = self.run_with('''
+say("start_controller:waiting for game to start timed out")
+import time; time.sleep(60)''', {"status": "done"})
+        self.assertEqual((code, started), (1, 1))
+        self.assertIn("登录失败", last)
+
+    def test_verdicts(self):
+        route = lambda status: {"status": status}
+        self.assertTrue(apap.judge({"status": "partial", "steps": [route("task.failed"), route("task.partial")]})[0])
+        self.assertFalse(apap.judge({"status": "partial", "steps": [route("task.failed")]})[0])
+        self.assertEqual(apap.judge({"status": "notStarted", "error": "cli.notFound", "message": "没有找到工作流"}),
+                         (False, "APAP-NEXT notStarted: 没有找到工作流"))
+
+
+class SetupAndUpdateTests(unittest.TestCase):
+    def test_workflow_needs_apap(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             settings = settings_mod.parse({"ap": {"okap_path": str(root), "okap_python": sys.executable}},
                                           root / "settings.toml")
             log = RunLog(root / "ap.log", "APRUN", echo=False)
-            self.assertEqual(run_mod.run(settings, "kibo", log), 1)
+            self.assertEqual(run_mod.run(settings, "apap", log), 1)
             self.assertIn("apap_path", (root / "ap.log").read_text(encoding="utf-8"))
-
-    def test_kibo_settings_and_log_sink(self):
-        from runner.games.ap import kibo
-        lines = []
-        kibo.configure("C:/ok-ap", "py", "C:/apap", "C:/data", {"discord_webhook": ""}, lines.append)
-        kibo.notify("hello")
-        self.assertEqual(lines, ["no discord_webhook in settings.toml [ap.kibo]; message not sent"])
-        self.assertTrue(kibo.APAP_EXE.endswith("APAP-实机.exe"))
 
     def test_newest_stable_release(self):
         from runner import update

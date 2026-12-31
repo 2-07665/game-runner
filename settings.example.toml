@@ -32,14 +32,9 @@ okap_path = "C:\\path\\to\\ok-ap"
 config_tab = "AP_Config"
 runs_tab = "AP_Runs"
 # extra_task = "WorldBossTask"  # class name of the ok-ap task that `run.py ap run extra` starts
-# apap_path = "C:\\path\\to\\AzurPromilia-AutoPilot"   # for `run.py ap run kibo`
+# apap_path = "C:\\path\\to\\APAP-NEXT"   # for `run.py ap run apap`
+# apap_workflow = "巡游"   # the name of a workflow saved in APAP-NEXT
 # sheet_id = "..."       # only if this game uses another spreadsheet than [sheet]
-
-# The special kibo scan posts its finds, with pictures, to a Discord channel.
-# Discord: Edit Channel > Integrations > Webhooks > New Webhook > Copy Webhook URL.
-# [ap.kibo]
-# discord_webhook = ""
-# notify_when_empty = false
 
 # ---- Silver Palace (ok-sp, local task settings) ----
 [sp]

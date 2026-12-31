@@ -16,7 +16,7 @@ from ...core.sheet import SheetError, parse_bool, parse_cells
 SWITCHES = {
     "daily": ("日常任务", "日常跳过一次"),
     "extra": ("锄大地任务", "锄大地跳过一次"),
-    "kibo": ("奇波巡游任务", "巡游跳过一次"),
+    "apap": ("APAP工作流任务", "APAP工作流跳过一次"),
 }
 # Sheet label -> (ok-ap config file, key in it, type). The label is ok-ap's own name of the option.
 DAILY_OPTIONS: dict[str, tuple[str, str, type]] = {
@@ -27,7 +27,7 @@ EXTRA_OPTIONS: dict[str, tuple[str, str, type]] = {  # for our world boss plugin
     "新芽山谷地图等级": ("WorldBossTask.json", "新芽山谷地图等级", int),
     "弗利斯城邦地图等级": ("WorldBossTask.json", "弗利斯城邦地图等级", int),
 }
-OPTIONS = {"daily": DAILY_OPTIONS, "extra": EXTRA_OPTIONS, "kibo": {}}
+OPTIONS = {"daily": DAILY_OPTIONS, "extra": EXTRA_OPTIONS, "apap": {}}
 # Labels that only help the person fill the tab in, e.g. the category that narrows the 选择委托 dropdown.
 HELPER_LABELS = {"委托类别"}
 RUNS_HEADER = ["时间", "任务", "结果", "用时(分)", "说明"]

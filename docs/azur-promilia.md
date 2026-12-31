@@ -5,9 +5,9 @@ Through [ok-ap](https://github.com/longer-sausage/ok-ap).
 ```
 python run.py ap run daily     ok-ap's 一键日常 (DailyTask)
 python run.py ap run extra     the ok-ap task named by extra_task in settings.toml
-python run.py ap run kibo      the special kibo scan with AzurPromilia-AutoPilot
+python run.py ap run apap      a saved APAP-NEXT workflow, such as 巡游
 python run.py ap check
-python run.py ap close         close the game, ok-ap and AutoPilot
+python run.py ap close         close the game, ok-ap and APAP-NEXT
 ```
 
 ok-ap starts and closes the game itself. game-runner closes a game left over from an earlier attempt first, and closes everything after a failure.
@@ -19,8 +19,8 @@ The settings tab (`AP_Config`) uses the same label and value pairs:
 
 | Label | Meaning |
 | --- | --- |
-| 日常任务, 锄大地任务, 奇波巡游任务 | Run this task (`daily`, `extra`, `kibo`). Empty means yes. |
-| 日常跳过一次, 锄大地跳过一次, 巡游跳过一次 | Skip the next run. Cleared after use. |
+| 日常任务, 锄大地任务, APAP工作流任务 | Run this task (`daily`, `extra`, `apap`). Empty means yes. |
+| 日常跳过一次, 锄大地跳过一次, APAP工作流跳过一次 | Skip the next run. Cleared after use. |
 | 委托类别 | Not read. It only narrows the 选择委托 dropdown in the Sheet. |
 | 委托每日 | Enable or disable commissions during 一键日常 |
 | 选择委托 | Commission to use when enabled |
@@ -44,11 +44,12 @@ Use unlocked levels only. The plugin reads Chinese tier names for levels 1–7, 
 
 For local rematches the plugin walks back during cooldown. It uses the previous kill's verified count and opens the map again after combat or if the boss fails to appear. The CSV under `user_data/reports/world_boss` records the distance before and after correction in metres. A confirmed shiny marker on the minimap or in the field during approach on foot or before attacking skips that boss for this run. The marker can belong to a nearby Kibo. The Sheet lists the boss and detection source, and the CSV records `special_skip`.
 
-## The special kibo scan
+## APAP-NEXT workflows
 
-`run.py ap run kibo` lets ok-ap log in, then starts [AzurPromilia-AutoPilot](https://github.com/xeKapw/AzurPromilia-AutoPilot) without its window and has it patrol the maps saved in its own settings. It needs `apap_path` in `[ap]`, and administrator rights, which AUTO-MAS has.
-At the end the finds go to a Discord channel as one message with a picture per find (`discord_webhook` in `[ap.kibo]`). A day without finds sends nothing unless `notify_when_empty` is true.
-A map counts as done when AutoPilot has a result for it, also with skipped routes; the note says so. Only a map with no result fails the run.
-Report pictures and every icon crop are kept in the `kibo` folder here.
-`python run.py ap run kibo --report-only` sends the report of the last saved patrols again, marked 测试, without starting the game.
-A scan takes about an hour.
+`run.py ap run apap` lets ok-ap log in, then runs one saved workflow of [APAP-NEXT](https://github.com/xeKapw/AzurPromilia-AutoPilot) and closes everything. It needs an APAP-NEXT version with the `--run` option, and administrator rights, which AUTO-MAS has.
+
+1. In APAP-NEXT, save a workflow with the steps to run. For a patrol, tick its routes first. The workflow may not contain a shutdown step or ask for confirmation before the patrol.
+2. In APAP-NEXT under 设置 → 通知, add the Discord webhook and turn on the reports you want. APAP-NEXT sends finds and pictures itself.
+3. Set `apap_path` and `apap_workflow` (the workflow's exact name) in `[ap]`.
+
+A workflow in which some steps failed or were skipped counts as done; the 说明 column shows the counts. It fails when no step got anywhere. Do not end the workflow with an endless 刷闪 step: the run would go on until the AUTO-MAS time limit.
