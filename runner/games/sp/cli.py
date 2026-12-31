@@ -6,6 +6,7 @@ import sys
 from ...core.runlog import RunLog
 from ...core.settings import SettingsError
 from ...core.sheet import SheetStore
+from ...core.wake import wake_display
 from . import TAG, oksp, settings, sheet
 from .run import run
 
@@ -59,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return int(not all(file.is_file() for file in files))
     log = RunLog(None if args.dry_run else path, TAG)
+    if not args.dry_run:
+        wake_display(log.line)
     try:
         return run(config, log, dry_run=args.dry_run, force=args.force)
     except BaseException as exc:

@@ -155,6 +155,8 @@ class TakeoffError(RouteNavigationError):
 
 
 class WorldBossTask(BaseRouteTask):
+    start_ensure_main_timeout = 180  # ok-ap allows 90 s for the login, too short when the game loads slowly
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = "地图首领讨伐"

@@ -8,6 +8,7 @@ import sys
 from ...core.runlog import RunLog
 from ...core.settings import SettingsError
 from ...core.sheet import SheetStore, parse_cells
+from ...core.wake import wake_display
 from . import TAG, apap, run as run_mod, settings as settings_mod, sheet as sheet_mod
 
 MODES = ("daily", "extra", "apap")
@@ -40,6 +41,8 @@ def main(argv: list[str] | None = None) -> int:
 def cmd_run(args: argparse.Namespace) -> int:
     settings = settings_mod.load(args.settings)
     log = RunLog(None if args.dry_run else settings.log_dir / f"ap-{args.mode}.log", TAG)
+    if not args.dry_run:
+        wake_display(log.line)
     try:
         return run_mod.run(settings, args.mode, log, dry_run=args.dry_run, force=args.force)
     except BaseException as exc:  # the final line must be written whatever happens

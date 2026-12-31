@@ -22,6 +22,7 @@ The tests use no network, no game and no real Sheet.
 | `runner/core/overlay.py` | Writes keys into a script's `configs/*.json`, restores them after |
 | `runner/core/process.py` | Follows a script's log files, stops programs, takes the failure screenshot |
 | `runner/core/progress.py` | Progress lines while the game is alive and using CPU |
+| `runner/core/wake.py` | Turns the screen on before a run and keeps it on, because Windows slows programs down in modern standby |
 | `runner/core/automas.py` | Reads the account AUTO-MAS left in `automas.ini` |
 | `runner/core/settings.py` | Loads `settings.toml`: the shared `[sheet]` and one table per game |
 | `runner/core/okscript.py` | Runs one task of an ok-script project and follows its log until it ends, fails or times out |

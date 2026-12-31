@@ -7,6 +7,7 @@ import sys
 
 from ...core.automas import ACCOUNT_FILE, take_account
 from ...core.runlog import RunLog
+from ...core.wake import wake_display
 from . import TAG, checks, okww, run as run_mod, settings as settings_mod, setup_cmd
 from .settings import Settings, SettingsError
 from .status import read_status
@@ -69,6 +70,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             return RunLog(settings.log_dir / f"{name}.log", TAG).finish(False, str(exc))
     path = None if args.dry_run else settings.log_dir / f"{name}.log"
     log = RunLog(path, TAG)
+    if not args.dry_run:
+        wake_display(log.line)
     try:
         return run_mod.run(settings, account, args.mode, log, dry_run=args.dry_run, force=args.force)
     except BaseException as exc:  # the final line must be written whatever happens
